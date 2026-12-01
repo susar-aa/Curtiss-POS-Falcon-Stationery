@@ -56,7 +56,7 @@ html, body, .app-container, .app-main {
     height: 100% !important;
     min-height: 0 !important;
     overflow: hidden !important;
-    padding: 12px 18px 72px 18px !important;
+    padding: 68px 18px 84px 18px !important;
     box-sizing: border-box !important;
 }
 
@@ -69,7 +69,58 @@ html, body, .app-container, .app-main {
     gap: 10px;
 }
 
-/* Top Toolbar: Tabs (Left) + Filters & Actions (Right) */
+/* Top Floating Right Action Pills (aligned with #curtiss-floating-header) */
+.qe-header-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.qe-header-pill:hover {
+    background: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+.qe-header-pill-primary {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.qe-header-pill-primary:hover {
+    background: #1e293b;
+    color: #ffffff;
+}
+
+.qe-header-pill-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.qe-header-pill-danger:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+/* Toolbar: Tabs (Left) + Inline Search & Page Size (Right) */
 .qe-toolbar {
     flex-shrink: 0;
     display: flex;
@@ -97,14 +148,14 @@ html, body, .app-container, .app-main {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    height: 34px;
-    padding: 0 14px;
+    height: 32px;
+    padding: 0 13px;
     border-radius: 7px;
     border: none;
     background: transparent;
     color: #475569;
     font-family: inherit;
-    font-size: 0.84rem;
+    font-size: 0.83rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -148,14 +199,76 @@ html, body, .app-container, .app-main {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex: 1;
+    justify-content: flex-end;
+    min-width: 280px;
+}
+
+.qe-search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 440px;
+    min-width: 220px;
+}
+
+.qe-search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.qe-search-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 32px 0 34px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 500;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+
+.qe-search-input:focus {
+    background: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    outline: none;
+}
+
+.qe-search-clear {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #e2e8f0;
+    color: #475569;
+    border: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.qe-search-clear:hover {
+    background: #cbd5e1;
+    color: #0f172a;
 }
 
 .qe-tool-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 34px;
+    height: 36px;
     padding: 0 12px;
     border-radius: 8px;
     border: 1px solid #cbd5e1;
@@ -170,29 +283,11 @@ html, body, .app-container, .app-main {
     white-space: nowrap;
 }
 
-.qe-tool-btn:hover {
-    background: #f8fafc;
-    border-color: #94a3b8;
-    color: #0f172a;
-}
-
-.qe-btn-reset-day {
-    border-color: #fecaca;
-    background: #fef2f2;
-    color: #b91c1c;
-}
-
-.qe-btn-reset-day:hover {
-    background: #dc2626;
-    border-color: #dc2626;
-    color: #ffffff;
-}
-
 .qe-limit-select {
-    height: 34px;
+    height: 36px;
     padding: 0 10px;
     border-radius: 8px;
-    border: 1px solid #cbd5e1;
+    border: 1.5px solid #cbd5e1;
     background: #ffffff;
     color: #334155;
     font-family: inherit;
@@ -509,94 +604,6 @@ html, body, .app-container, .app-main {
     border-color: #94a3b8;
 }
 
-/* Floating Command Bar (Search + New) */
-.qe-floating-command-bar {
-    position: fixed;
-    bottom: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 950;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: min(680px, calc(100vw - 32px));
-    padding: 6px 8px 6px 14px;
-    background: rgba(15, 23, 42, 0.94);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 999px;
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
-}
-
-.qe-float-search-wrap {
-    position: relative;
-    flex: 1;
-    display: flex;
-    align-items: center;
-}
-
-.qe-float-search-icon {
-    color: #94a3b8;
-    flex-shrink: 0;
-    margin-right: 8px;
-}
-
-.qe-float-search-input {
-    width: 100%;
-    height: 36px;
-    border: none;
-    background: transparent;
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 500;
-    outline: none;
-}
-
-.qe-float-search-input::placeholder {
-    color: #94a3b8;
-}
-
-.qe-float-clear {
-    display: none;
-    background: rgba(255, 255, 255, 0.14);
-    color: #e2e8f0;
-    border: none;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    font-size: 0.9rem;
-    line-height: 1;
-    cursor: pointer;
-    margin-right: 4px;
-}
-
-.qe-float-clear:hover {
-    background: rgba(255, 255, 255, 0.25);
-}
-
-.qe-float-new-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 16px;
-    border-radius: 999px;
-    border: none;
-    background: #2563eb;
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.15s ease;
-}
-
-.qe-float-new-btn:hover {
-    background: #1d4ed8;
-}
-
 /* Modal Overlay & Styling */
 .qe-modal-overlay {
     position: fixed;
@@ -670,7 +677,7 @@ html, body, .app-container, .app-main {
     body * {
         visibility: hidden !important;
     }
-    .no-print, header, nav, #curtiss-nav, #curtiss-floating-header-right, .qe-viewport, .qe-floating-command-bar, .qe-modal-overlay, .qe-toast {
+    .no-print, header, nav, #curtiss-nav, #curtiss-floating-header-right, .qe-viewport, .qe-modal-overlay, .qe-toast {
         display: none !important;
     }
     @page {
@@ -704,7 +711,7 @@ html, body, .app-container, .app-main {
 /* Toast Alert */
 .qe-toast {
     position: fixed;
-    bottom: 74px;
+    bottom: 88px;
     right: 24px;
     background: #0f172a;
     color: #ffffff;
@@ -726,8 +733,34 @@ html, body, .app-container, .app-main {
 }
 </style>
 
+<!-- Top-Right Floating Header Actions (aligned with #curtiss-floating-header) -->
+<div id="curtiss-floating-header-right" class="no-print" style="position: fixed; top: 16px; right: 20px; z-index: 1050; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <button type="button" class="qe-header-pill qe-header-pill-primary" onclick="openAddProductModal()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        + New Product
+    </button>
+
+    <button type="button" id="btnResetAllPicked" class="qe-header-pill qe-header-pill-danger" onclick="resetAllPicked()" title="Untick all Picked products to start a fresh picking session">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        Untick All
+    </button>
+
+    <button type="button" onclick="openLabelConfigModal()" class="qe-header-pill" title="Configure Label Calibration (3-up roll sizing)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Label Setup
+    </button>
+
+    <a href="products.php" class="qe-header-pill">
+        Product Master
+    </a>
+
+    <a href="product_import.php" class="qe-header-pill">
+        Import CSV
+    </a>
+</div>
+
 <div class="qe-viewport">
-    <!-- Top Toolbar: Picked / Not Picked Tabs + Top-Right Filters & Actions -->
+    <!-- Toolbar: Picked / Not Picked Tabs (Left) + Real-Time Search & Page Limit (Right) -->
     <div class="qe-toolbar no-print">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <div class="qe-tabs" role="tablist" aria-label="Product Pick Status">
@@ -746,31 +779,22 @@ html, body, .app-container, .app-main {
             </button>
         </div>
 
-        <!-- Top-Right Grouped Filters & Utilities -->
+        <!-- Top-Right Search & Page Size -->
         <div class="qe-top-right">
+            <div class="qe-search-wrap">
+                <svg class="qe-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="qeSearchInput" class="qe-search-input" placeholder="Scan barcode or search Product Name, Barcode, SKU..." autofocus>
+                <button type="button" id="qeClearBtn" class="qe-search-clear" onclick="clearSearch()" title="Clear search">&times;</button>
+            </div>
+
             <select id="qeLimitSelect" class="qe-limit-select" onchange="changePageLimit()" title="Rows per page">
                 <option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 / page</option>
                 <option value="100" <?= $limit === 100 ? 'selected' : '' ?>>100 / page</option>
                 <option value="200" <?= $limit === 200 ? 'selected' : '' ?>>200 / page</option>
             </select>
-
-            <button type="button" id="btnResetAllPicked" class="qe-tool-btn qe-btn-reset-day" onclick="resetAllPicked()" title="Untick all Picked products to start a fresh picking session">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-                Untick All
-            </button>
-
-            <button type="button" onclick="openLabelConfigModal()" class="qe-tool-btn" title="Configure Label Calibration (3-up roll sizing)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                Label Setup
-            </button>
-
-            <a href="products.php" class="qe-tool-btn">
-                Product Master
-            </a>
-
-            <a href="product_import.php" class="qe-tool-btn">
-                Import CSV
-            </a>
         </div>
     </div>
 
@@ -780,15 +804,15 @@ html, body, .app-container, .app-main {
             <table class="qe-table" id="qeProductTable">
                 <thead>
                     <tr>
-                        <th style="width: 64px;"># ID</th>
-                        <th style="min-width: 190px;">Product Name *</th>
-                        <th style="width: 120px;">SKU</th>
-                        <th style="width: 135px;">Barcode *</th>
-                        <th style="width: 105px; text-align: right;">Cost (LKR)</th>
-                        <th style="width: 115px; text-align: right;">Selling Price (LKR)</th>
-                        <th style="width: 92px; text-align: right;">Stock (Live)</th>
-                        <th style="width: 68px; text-align: center;">Picked</th>
-                        <th style="width: 335px; text-align: center;">Actions &amp; Print</th>
+                        <th style="width: 60px;"># ID</th>
+                        <th style="min-width: 175px;">Product Name *</th>
+                        <th style="width: 110px;">SKU</th>
+                        <th style="min-width: 165px; width: 165px;">Barcode *</th>
+                        <th style="width: 98px; text-align: right;">Cost (LKR)</th>
+                        <th style="width: 108px; text-align: right;">Selling Price (LKR)</th>
+                        <th style="width: 84px; text-align: right;">Stock (Live)</th>
+                        <th style="width: 62px; text-align: center;">Picked</th>
+                        <th style="width: 325px; text-align: center;">Actions &amp; Print</th>
                     </tr>
                 </thead>
                 <tbody id="qeTableBody">
@@ -884,22 +908,6 @@ html, body, .app-container, .app-main {
             </div>
         </div>
     </div>
-</div>
-
-<!-- Floating Bottom Command Bar (Search + New) -->
-<div class="qe-floating-command-bar no-print">
-    <div class="qe-float-search-wrap">
-        <svg class="qe-float-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input type="text" id="qeSearchInput" class="qe-float-search-input" placeholder="Scan barcode or search Product Name, Barcode, SKU..." autofocus>
-        <button type="button" id="qeClearBtn" class="qe-float-clear" onclick="clearSearch()" title="Clear search">&times;</button>
-    </div>
-    <button type="button" class="qe-float-new-btn" onclick="openAddProductModal()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        + New
-    </button>
 </div>
 
 <!-- Toast Alert Box -->
