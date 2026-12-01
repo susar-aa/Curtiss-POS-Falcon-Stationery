@@ -1,12 +1,38 @@
 <?php
 /**
  * Falcon POS - Quick Product & Stock Editor View
- * Enhanced with 3-Up Thermal Barcode Label Printing (30mm x 15mm / 3 stickers in row)
+ * Viewport-locked ERP layout with global Picked / Not Picked tabs,
+ * Save & Mark as Picked, Untick All reset, and 3-Up Thermal Label Printing.
  */
 ?>
 <script src="assets/js/code128.js"></script>
 
 <style>
+@font-face {
+    font-family: 'SF Pro Display';
+    src: url('assets/fonts/sf_pro_display_regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'SF Pro Display';
+    src: url('assets/fonts/sf_pro_display_medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'SF Pro Display';
+    src: url('assets/fonts/sf_pro_display_semibold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'SF Pro Display';
+    src: url('assets/fonts/sf_pro_display_bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+}
+
 /* CSS Variables for 3-Up Label Calibration (30mm x 15mm on 99mm / 3.9in Roll) */
 :root {
     --lbl-width: 30mm;
@@ -16,138 +42,319 @@
     --lbl-gap-y: 0mm;
 }
 
-/* Quick Editor Specific Styles */
-.qe-container {
-    width: 100%;
-    margin: 0 auto;
+/* Viewport-Locked ERP Layout */
+html, body, .app-container, .app-main {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
 }
-.qe-header-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 1.25rem 1.5rem;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-}
-.qe-search-box {
-    position: relative;
-    flex: 1;
-    min-width: 280px;
-}
-.qe-search-input {
-    width: 100%;
-    height: 44px;
-    padding: 0 42px 0 42px;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 10px;
-    font-size: 0.92rem;
-    color: #0f172a;
-    background: #f8fafc;
-    transition: all 0.15s ease;
-    box-sizing: border-box;
-}
-.qe-search-input:focus {
-    background: #ffffff;
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-    outline: none;
-}
-.qe-search-icon {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #94a3b8;
-    pointer-events: none;
-}
-.qe-clear-icon {
-    position: absolute;
-    right: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #94a3b8;
-    cursor: pointer;
-    display: none;
-}
-.qe-clear-icon:hover { color: #0f172a; }
 
-.qe-table-card {
+.app-content {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    padding: 12px 18px 72px 18px !important;
+    box-sizing: border-box !important;
+}
+
+.qe-viewport {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    gap: 10px;
+}
+
+/* Top Toolbar: Tabs (Left) + Filters & Actions (Right) */
+.qe-toolbar {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    border-radius: 12px;
+    padding: 8px 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.qe-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 10px;
+}
+
+.qe-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.qe-tab-btn:hover {
+    color: #0f172a;
+}
+
+.qe-tab-btn.active {
+    background: #0f172a;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+
+.qe-tab-btn.active.tab-picked {
+    background: #059669;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+}
+
+.qe-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.08);
+    color: inherit;
+}
+
+.qe-tab-btn.active .qe-tab-badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.qe-top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.qe-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.81rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.qe-tool-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.qe-btn-reset-day {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.qe-btn-reset-day:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+.qe-limit-select {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.81rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Table Card & Internal Scroll Container */
+.qe-table-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     overflow: hidden;
 }
+
+.erp-table-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: auto;
+}
+
 .qe-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     text-align: left;
 }
+
 .qe-table thead th {
     background: #f8fafc;
     color: #475569;
-    font-size: 0.76rem;
-    font-weight: 800;
+    font-size: 0.72rem;
+    font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    padding: 0.85rem 0.75rem;
+    padding: 0.72rem 0.65rem;
     border-bottom: 1.5px solid #e2e8f0;
     white-space: nowrap;
     position: sticky;
     top: 0;
     z-index: 10;
 }
+
 .qe-table tbody tr {
     border-bottom: 1px solid #f1f5f9;
-    transition: background 0.15s ease;
+    background: #ffffff;
+    transition: background 0.15s ease, opacity 0.25s ease, transform 0.25s ease;
 }
-.qe-table tbody tr:hover {
+
+/* Mandatory Zebra Striping */
+.qe-table tbody tr:nth-child(even) {
     background: #f8fafc;
 }
+
+.qe-table tbody tr:hover {
+    background: #f1f5f9;
+}
+
 .qe-table tbody tr.row-dirty {
     background: #fffbeb !important;
 }
+
 .qe-table tbody tr.row-saved {
-    background: #f0fdf4 !important;
-    animation: flashGreen 1.5s ease;
+    background: #dcfce7 !important;
 }
+
+.qe-table tbody tr.row-leaving {
+    opacity: 0;
+    transform: translateX(22px);
+}
+
 .qe-table td {
-    padding: 0.65rem 0.75rem;
+    padding: 0.5rem 0.65rem;
     vertical-align: middle;
 }
 
 /* Inline Inputs */
 .qe-input {
     width: 100%;
-    height: 36px;
-    padding: 0 10px;
+    height: 34px;
+    padding: 0 9px;
     border: 1.5px solid #cbd5e1;
     border-radius: 7px;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-family: inherit;
     color: #0f172a;
     background: #ffffff;
     box-sizing: border-box;
     transition: all 0.15s ease;
 }
+
 .qe-input:focus {
     border-color: #2563eb;
     box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.15);
     outline: none;
-    background: #ffffff;
 }
+
 .qe-input-num {
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
+
 .qe-input-stock {
-    font-weight: 800;
+    font-weight: 700;
     color: #0f172a;
 }
-.qe-input.dirty {
-    border-color: #f59e0b;
-    background: #fffdf5;
+
+/* Interactive Status Toggle (.erp-switch) */
+.erp-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    vertical-align: middle;
+}
+
+.erp-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.erp-switch-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: #cbd5e1;
+    border-radius: 999px;
+    transition: 0.2s ease;
+}
+
+.erp-switch-slider::before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #ffffff;
+    border-radius: 50%;
+    transition: 0.2s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.erp-switch input:checked + .erp-switch-slider {
+    background-color: #059669;
+}
+
+.erp-switch input:checked + .erp-switch-slider::before {
+    transform: translateX(18px);
+}
+
+.erp-switch input:disabled + .erp-switch-slider {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* Action Buttons */
@@ -155,102 +362,95 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 14px;
+    gap: 5px;
+    height: 34px;
+    padding: 0 12px;
     border-radius: 7px;
     background: #0f172a;
     color: #ffffff;
-    font-size: 0.82rem;
+    font-family: inherit;
+    font-size: 0.79rem;
     font-weight: 700;
     border: none;
     cursor: pointer;
     transition: all 0.15s ease;
     white-space: nowrap;
 }
+
 .qe-btn-update:hover {
     background: #1e293b;
     transform: translateY(-1px);
-    box-shadow: 0 2px 6px rgba(15,23,42,0.2);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
 }
-.qe-btn-update:active {
-    transform: translateY(0);
-}
+
 .qe-btn-update.btn-saved {
-    background: #16a34a !important;
+    background: #059669 !important;
 }
+
 .qe-btn-update.btn-error {
     background: #dc2626 !important;
 }
 
-/* Label Print Button & Quantity Field */
 .qe-btn-print {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    height: 36px;
-    padding: 0 12px;
+    gap: 4px;
+    height: 34px;
+    padding: 0 10px;
     border-radius: 7px;
     background: #0284c7;
     color: #ffffff;
-    font-size: 0.82rem;
+    font-family: inherit;
+    font-size: 0.79rem;
     font-weight: 700;
     border: none;
     cursor: pointer;
     transition: all 0.15s ease;
     white-space: nowrap;
 }
+
 .qe-btn-print:hover {
     background: #0369a1;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
 }
-.qe-btn-print:active {
-    transform: translateY(0);
-}
+
 .qe-btn-price {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    height: 36px;
-    padding: 0 10px;
+    height: 34px;
+    padding: 0 9px;
     border-radius: 7px;
     background: #059669;
     color: #ffffff;
-    font-size: 0.80rem;
+    font-family: inherit;
+    font-size: 0.78rem;
     font-weight: 700;
     border: none;
     cursor: pointer;
     transition: all 0.15s ease;
     white-space: nowrap;
 }
+
 .qe-btn-price:hover {
     background: #047857;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
-}
-.qe-btn-price:active {
-    transform: translateY(0);
-}
-.field-label-qty {
-    width: 48px !important;
-    height: 36px !important;
-    padding: 0 3px !important;
-    text-align: center !important;
-    font-weight: 800 !important;
-    color: #0f172a !important;
-    border-radius: 7px !important;
 }
 
-/* Delete Product Button */
+.field-label-qty {
+    width: 44px !important;
+    height: 34px !important;
+    padding: 0 3px !important;
+    text-align: center !important;
+    font-weight: 700 !important;
+}
+
 .qe-btn-delete {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 36px;
+    width: 32px;
+    height: 34px;
     border-radius: 7px;
     background: #fef2f2;
     color: #dc2626;
@@ -260,20 +460,141 @@
     padding: 0;
     flex-shrink: 0;
 }
+
 .qe-btn-delete:hover {
     background: #dc2626;
     color: #ffffff;
     border-color: #dc2626;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
-}
-.qe-btn-delete:active {
-    transform: translateY(0);
 }
 
-@keyframes flashGreen {
-    0% { background: #dcfce7; }
-    100% { background: #ffffff; }
+/* Pinned Pagination Footer */
+.qe-pagination-footer {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.81rem;
+    color: #475569;
+}
+
+.qe-page-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.qe-page-btn {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.qe-page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.qe-page-btn:not(:disabled):hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+
+/* Floating Command Bar (Search + New) */
+.qe-floating-command-bar {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 950;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(680px, calc(100vw - 32px));
+    padding: 6px 8px 6px 14px;
+    background: rgba(15, 23, 42, 0.94);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
+}
+
+.qe-float-search-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+}
+
+.qe-float-search-icon {
+    color: #94a3b8;
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+.qe-float-search-input {
+    width: 100%;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 500;
+    outline: none;
+}
+
+.qe-float-search-input::placeholder {
+    color: #94a3b8;
+}
+
+.qe-float-clear {
+    display: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: #e2e8f0;
+    border: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+    margin-right: 4px;
+}
+
+.qe-float-clear:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.qe-float-new-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: none;
+    background: #2563eb;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+}
+
+.qe-float-new-btn:hover {
+    background: #1d4ed8;
 }
 
 /* Modal Overlay & Styling */
@@ -292,9 +613,11 @@
     padding: 16px;
     box-sizing: border-box;
 }
+
 .qe-modal-overlay.active {
     display: flex;
 }
+
 .qe-modal-box {
     background: #ffffff;
     border-radius: 16px;
@@ -307,26 +630,30 @@
     overflow: hidden;
     animation: modalPop 0.2s ease-out;
 }
+
 @keyframes modalPop {
     from { transform: scale(0.96); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
 }
+
 .qe-modal-header {
-    padding: 1.1rem 1.4rem;
+    padding: 1.05rem 1.35rem;
     border-bottom: 1.5px solid #e2e8f0;
     display: flex;
     justify-content: space-between;
     align-items: center;
     background: #ffffff;
 }
+
 .qe-modal-body {
-    padding: 1.25rem 1.4rem;
+    padding: 1.2rem 1.35rem;
     overflow-y: auto;
     flex: 1;
     background: #f8fafc;
 }
+
 .qe-modal-footer {
-    padding: 0.9rem 1.4rem;
+    padding: 0.85rem 1.35rem;
     border-top: 1.5px solid #e2e8f0;
     display: flex;
     justify-content: space-between;
@@ -334,10 +661,7 @@
     background: #ffffff;
 }
 
-/* ══════════════════════════════════════════════════════════════
-   3-UP THERMAL LABEL PRINTING ENGINE (3 STICKERS PER ROW)
-   Roll width: ~100mm, each sticker ~31.5mm x 16mm
-   ══════════════════════════════════════════════════════════════ */
+/* 3-UP THERMAL LABEL PRINTING ENGINE */
 #printLabelContainer {
     display: none;
 }
@@ -346,15 +670,13 @@
     body * {
         visibility: hidden !important;
     }
-    .no-print, header, nav, #curtiss-nav, #curtiss-floating-header-right, .qe-container, .qe-modal-overlay, .qe-toast {
+    .no-print, header, nav, #curtiss-nav, #curtiss-floating-header-right, .qe-viewport, .qe-floating-command-bar, .qe-modal-overlay, .qe-toast {
         display: none !important;
     }
-
     @page {
         size: 99mm 15mm;
         margin: 0mm !important;
     }
-
     html, body {
         width: 99mm !important;
         height: auto !important;
@@ -364,7 +686,6 @@
         background: #ffffff !important;
         overflow: hidden !important;
     }
-
     #printLabelContainer {
         visibility: visible !important;
         display: block !important;
@@ -375,325 +696,170 @@
         margin: 0 !important;
         padding: 0 !important;
     }
-
     #printLabelContainer * {
         visibility: visible !important;
     }
-
-    .label-row-3 {
-        display: flex !important;
-        flex-direction: row !important;
-        width: 99mm !important;
-        height: 15mm !important;
-        max-height: 15mm !important;
-        margin: 0 !important;
-        padding: 0 1.5mm !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-        page-break-after: always !important;
-        break-after: page !important;
-        box-sizing: border-box !important;
-        justify-content: space-between !important;
-        overflow: hidden !important;
-    }
-
-    .label-row-3:last-child {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-    }
-
-    .label-item-3 {
-        width: 30mm !important;
-        max-width: 30mm !important;
-        height: 14.8mm !important;
-        max-height: 14.8mm !important;
-        padding: 0.3mm 0.5mm !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        text-align: center !important;
-        box-sizing: border-box !important;
-        overflow: hidden !important;
-        background: #ffffff !important;
-        color: #000000 !important;
-        border: none !important;
-    }
-
-    .label-item-price-only {
-        justify-content: center !important;
-        gap: 1mm !important;
-        padding: 0.5mm 0.5mm !important;
-    }
-
-    .label-blank-3 {
-        width: 30mm !important;
-        height: 14.8mm !important;
-        visibility: hidden !important;
-    }
-
-    .lbl-company {
-        font-family: Arial, Helvetica, sans-serif !important;
-        font-size: 4.8pt !important;
-        font-weight: 900 !important;
-        letter-spacing: 0px !important;
-        text-transform: uppercase !important;
-        line-height: 1 !important;
-        margin: 0 !important;
-        color: #000000 !important;
-        width: 100% !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-    }
-
-    .lbl-name {
-        font-family: Arial, Helvetica, sans-serif !important;
-        font-size: 7.2pt !important;
-        font-weight: 800 !important;
-        line-height: 1.1 !important;
-        margin: 0 !important;
-        max-height: 3.2mm !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
-        width: 100% !important;
-        color: #000000 !important;
-    }
-
-    .lbl-barcode {
-        width: 96% !important;
-        height: 6.2mm !important;
-        max-height: 6.2mm !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        margin: 0.2mm auto !important;
-        overflow: hidden !important;
-    }
-
-    .lbl-barcode svg {
-        width: 100% !important;
-        height: 100% !important;
-        max-height: 6.2mm !important;
-    }
-
-    .lbl-sku {
-        font-family: 'Courier New', Courier, monospace !important;
-        font-size: 7.5pt !important;
-        font-weight: 900 !important;
-        color: #000000 !important;
-        width: 100% !important;
-        text-align: center !important;
-        line-height: 1 !important;
-        margin: 0.2mm 0 0 0 !important;
-        letter-spacing: 0.3px !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-    }
-
-    .lbl-bottom {
-        width: 100% !important;
-        display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
-        line-height: 1 !important;
-        margin: 0 !important;
-        text-align: center !important;
-    }
-
-    .lbl-price {
-        font-family: Arial, Helvetica, sans-serif !important;
-        font-size: 8.5pt !important;
-        font-weight: 900 !important;
-        color: #000000 !important;
-        white-space: nowrap !important;
-        text-align: center !important;
-    }
-
-    .lbl-price-large {
-        font-family: Arial, Helvetica, sans-serif !important;
-        font-size: 13pt !important;
-        font-weight: 900 !important;
-        color: #000000 !important;
-        line-height: 1.1 !important;
-        text-align: center !important;
-        white-space: nowrap !important;
-        letter-spacing: -0.2px !important;
-    }
 }
 
-/* Toast alert */
+/* Toast Alert */
 .qe-toast {
     position: fixed;
-    bottom: 24px;
+    bottom: 74px;
     right: 24px;
     background: #0f172a;
     color: #ffffff;
-    padding: 12px 20px;
+    padding: 11px 18px;
     border-radius: 10px;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-weight: 600;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-    z-index: 9999;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22);
+    z-index: 10050;
     display: none;
     align-items: center;
     gap: 10px;
-    animation: slideUp 0.25s ease;
+    animation: slideUp 0.22s ease;
 }
+
 @keyframes slideUp {
-    from { transform: translateY(20px); opacity: 0; }
+    from { transform: translateY(16px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
 }
 </style>
 
-<div class="qe-container">
-    <!-- Header Title & Active Operating Branch -->
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 1.25rem;">
-        <div>
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <h1 style="margin: 0; font-size: 1.55rem; font-weight: 800; color: #0f172a;">Quick Product & Stock Editor</h1>
-                <span class="badge" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 6px;">
-                    Branch: <?= View::escape($activeBranchName) ?>
-                </span>
+<div class="qe-viewport">
+    <!-- Top Toolbar: Picked / Not Picked Tabs + Top-Right Filters & Actions -->
+    <div class="qe-toolbar no-print">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="qe-tabs" role="tablist" aria-label="Product Pick Status">
+                <button type="button" id="tabNotPicked" class="qe-tab-btn <?= $initialTab === 'not_picked' ? 'active' : '' ?>" onclick="switchPickTab('not_picked')">
+                    <span>Not Picked</span>
+                    <span class="qe-tab-badge" id="badgeNotPicked"><?= (int)$notPickedCount ?></span>
+                </button>
+                <button type="button" id="tabPicked" class="qe-tab-btn tab-picked <?= $initialTab === 'picked' ? 'active' : '' ?>" onclick="switchPickTab('picked')">
+                    <span>Picked</span>
+                    <span class="qe-tab-badge" id="badgePicked"><?= (int)$pickedCount ?></span>
+                </button>
             </div>
-            <p style="margin: 0.35rem 0 0 0; color: #64748b; font-size: 0.88rem;">
-                Edit product names, barcodes, prices, and update <strong>live branch inventory</strong> directly in real time.
-            </p>
+
+            <button type="button" id="qeSaveAllBtn" class="qe-tool-btn" onclick="saveAllModified()" style="display: none; background: #f59e0b; border-color: #f59e0b; color: #ffffff; font-weight: 700;">
+                Save &amp; Mark All (<span id="dirtyCount">0</span>)
+            </button>
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="button" onclick="openAddProductModal()" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 1.15rem; font-size: 0.85rem; font-weight: 800; border-radius: 8px; background: #0f172a; color: #ffffff; border: none; cursor: pointer; box-shadow: 0 2px 8px rgba(15,23,42,0.25);">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                + Add Product
+
+        <!-- Top-Right Grouped Filters & Utilities -->
+        <div class="qe-top-right">
+            <select id="qeLimitSelect" class="qe-limit-select" onchange="changePageLimit()" title="Rows per page">
+                <option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 / page</option>
+                <option value="100" <?= $limit === 100 ? 'selected' : '' ?>>100 / page</option>
+                <option value="200" <?= $limit === 200 ? 'selected' : '' ?>>200 / page</option>
+            </select>
+
+            <button type="button" id="btnResetAllPicked" class="qe-tool-btn qe-btn-reset-day" onclick="resetAllPicked()" title="Untick all Picked products to start a fresh picking session">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                Untick All
             </button>
-            <button type="button" onclick="openLabelConfigModal()" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 700; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; cursor: pointer;" title="Configure Label Calibration (3-up roll sizing)">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2v-.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                Label Setup (3-Up)
+
+            <button type="button" onclick="openLabelConfigModal()" class="qe-tool-btn" title="Configure Label Calibration (3-up roll sizing)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Label Setup
             </button>
-            <a href="products.php" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none; padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 700; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+
+            <a href="products.php" class="qe-tool-btn">
                 Product Master
             </a>
-            <a href="product_import.php" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none; padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 700; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+
+            <a href="product_import.php" class="qe-tool-btn">
                 Import CSV
             </a>
         </div>
     </div>
 
-    <!-- Search & Controls Bar -->
-    <div class="qe-header-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-            <!-- Realtime Search Bar -->
-            <div class="qe-search-box">
-                <svg class="qe-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <input type="text" id="qeSearchInput" class="qe-search-input" placeholder="Type to search by Product Name, Barcode, or SKU in real-time..." autofocus>
-                <span id="qeClearBtn" class="qe-clear-icon" onclick="clearSearch()">&times;</span>
-            </div>
-
-            <!-- Stats & Quick Actions -->
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="font-size: 0.85rem; color: #64748b; font-weight: 600;">
-                    Showing <strong id="qeRowCount" style="color: #0f172a;"><?= count($products) ?></strong> of <strong id="qeTotalCount" style="color: #0f172a;"><?= $totalCount ?></strong> products
-                </div>
-                <button type="button" id="qeSaveAllBtn" class="btn" onclick="saveAllModified()" style="display: none; background: #f59e0b; color: #ffffff; border: none; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
-                    ⚡ Save All Modified (<span id="dirtyCount">0</span>)
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Editable Products Table -->
+    <!-- Scrollable Data Table Card -->
     <div class="qe-table-card">
-        <div class="table-responsive" style="max-height: 72vh; overflow-y: auto;">
+        <div class="erp-table-scroll">
             <table class="qe-table" id="qeProductTable">
                 <thead>
                     <tr>
-                        <th style="width: 60px;"># ID</th>
-                        <th style="min-width: 200px;">Product Name *</th>
-                        <th style="width: 130px;">SKU</th>
-                        <th style="width: 140px;">Barcode *</th>
-                        <th style="width: 110px; text-align: right;">Cost (LKR)</th>
-                        <th style="width: 120px; text-align: right;">Selling Price (LKR)</th>
-                        <th style="width: 100px; text-align: right;">Stock (Live)</th>
-                        <th style="width: 275px; text-align: center;">Actions &amp; Print</th>
+                        <th style="width: 64px;"># ID</th>
+                        <th style="min-width: 190px;">Product Name *</th>
+                        <th style="width: 120px;">SKU</th>
+                        <th style="width: 135px;">Barcode *</th>
+                        <th style="width: 105px; text-align: right;">Cost (LKR)</th>
+                        <th style="width: 115px; text-align: right;">Selling Price (LKR)</th>
+                        <th style="width: 92px; text-align: right;">Stock (Live)</th>
+                        <th style="width: 68px; text-align: center;">Picked</th>
+                        <th style="width: 335px; text-align: center;">Actions &amp; Print</th>
                     </tr>
                 </thead>
                 <tbody id="qeTableBody">
                     <?php if (empty($products)): ?>
                         <tr id="noRowsNotice">
-                            <td colspan="8" style="padding: 3rem; text-align: center; color: #64748b;">
-                                <div style="font-size: 1.1rem; font-weight: 700; color: #1e293b; margin-bottom: 0.25rem;">No products found</div>
-                                <div style="font-size: 0.85rem;">Import products or add new items to get started.</div>
+                            <td colspan="9" style="padding: 3rem; text-align: center; color: #64748b;">
+                                <div style="font-size: 1.05rem; font-weight: 700; color: #1e293b; margin-bottom: 0.25rem;">
+                                    <?= $initialTab === 'picked' ? 'No picked products yet' : 'All products have been picked!' ?>
+                                </div>
+                                <div style="font-size: 0.84rem;">
+                                    <?= $initialTab === 'picked'
+                                        ? 'Edit or scan a product in Not Picked and click Save & Mark as Picked.'
+                                        : 'Switch to the Picked tab to review items, or click Untick All to start a fresh session.' ?>
+                                </div>
                             </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($products as $p): ?>
-                            <tr id="row_<?= (int)$p['id'] ?>" data-id="<?= (int)$p['id'] ?>" data-sku="<?= View::escape($p['sku'] ?? '') ?>">
-                                <!-- ID -->
+                            <?php $pid = (int)$p['id']; $isPicked = ((int)($p['is_picked'] ?? 0) === 1); ?>
+                            <tr id="row_<?= $pid ?>" data-id="<?= $pid ?>" data-sku="<?= View::escape($p['sku'] ?? '') ?>">
                                 <td>
-                                    <span style="font-weight: 800; color: #475569;">#<?= (int)$p['id'] ?></span>
+                                    <span style="font-weight: 700; color: #475569;">#<?= $pid ?></span>
                                 </td>
-
-                                <!-- Product Name -->
                                 <td>
-                                    <input type="text" class="qe-input field-name" value="<?= View::escape($p['name']) ?>" 
-                                           data-original="<?= View::escape($p['name']) ?>" oninput="markDirty(<?= (int)$p['id'] ?>)" onkeydown="checkEnter(event, <?= (int)$p['id'] ?>)">
+                                    <input type="text" class="qe-input field-name" value="<?= View::escape($p['name']) ?>"
+                                           data-original="<?= View::escape($p['name']) ?>" oninput="markDirty(<?= $pid ?>)" onkeydown="checkEnter(event, <?= $pid ?>)">
                                 </td>
-
-                                <!-- SKU -->
                                 <td>
-                                    <input type="text" class="qe-input field-sku" style="font-family: monospace;" value="<?= View::escape($p['sku'] ?? '') ?>" 
-                                           data-original="<?= View::escape($p['sku'] ?? '') ?>" placeholder="SKU" oninput="markDirty(<?= (int)$p['id'] ?>)" onkeydown="checkEnter(event, <?= (int)$p['id'] ?>)">
+                                    <input type="text" class="qe-input field-sku" style="font-family: monospace;" value="<?= View::escape($p['sku'] ?? '') ?>"
+                                           data-original="<?= View::escape($p['sku'] ?? '') ?>" placeholder="SKU" oninput="markDirty(<?= $pid ?>)" onkeydown="checkEnter(event, <?= $pid ?>)">
                                 </td>
-
-                                <!-- Barcode -->
                                 <td>
-                                    <input type="text" class="qe-input field-barcode" style="font-family: monospace;" value="<?= View::escape($p['barcode']) ?>" 
-                                           data-original="<?= View::escape($p['barcode']) ?>" oninput="markDirty(<?= (int)$p['id'] ?>)" onkeydown="checkEnter(event, <?= (int)$p['id'] ?>)">
+                                    <input type="text" class="qe-input field-barcode" style="font-family: monospace;" value="<?= View::escape($p['barcode']) ?>"
+                                           data-original="<?= View::escape($p['barcode']) ?>" oninput="markDirty(<?= $pid ?>)" onkeydown="checkEnter(event, <?= $pid ?>)">
                                 </td>
-
-                                <!-- Cost Price -->
                                 <td>
-                                    <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-cost" value="<?= number_format((float)$p['cost'], 2, '.', '') ?>" 
-                                           data-original="<?= number_format((float)$p['cost'], 2, '.', '') ?>" oninput="markDirty(<?= (int)$p['id'] ?>)" onkeydown="checkEnter(event, <?= (int)$p['id'] ?>)">
+                                    <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-cost" value="<?= number_format((float)$p['cost'], 2, '.', '') ?>"
+                                           data-original="<?= number_format((float)$p['cost'], 2, '.', '') ?>" oninput="markDirty(<?= $pid ?>)" onkeydown="checkEnter(event, <?= $pid ?>)">
                                 </td>
-
-                                <!-- Selling Price -->
                                 <td>
-                                    <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-price" value="<?= number_format((float)$p['selling_price'], 2, '.', '') ?>" 
-                                           data-original="<?= number_format((float)$p['selling_price'], 2, '.', '') ?>" oninput="markDirty(<?= (int)$p['id'] ?>)" onkeydown="checkEnter(event, <?= (int)$p['id'] ?>)">
+                                    <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-price" value="<?= number_format((float)$p['selling_price'], 2, '.', '') ?>"
+                                           data-original="<?= number_format((float)$p['selling_price'], 2, '.', '') ?>" oninput="markDirty(<?= $pid ?>)" onkeydown="checkEnter(event, <?= $pid ?>)">
                                 </td>
-
-                                <!-- Live Branch Inventory Stock -->
                                 <td>
-                                    <input type="number" step="1" class="qe-input qe-input-num qe-input-stock field-stock" value="<?= (float)$p['stock'] ?>" 
-                                           data-original="<?= (float)$p['stock'] ?>" oninput="markDirty(<?= (int)$p['id'] ?>)" onkeydown="checkEnter(event, <?= (int)$p['id'] ?>)">
+                                    <input type="number" step="1" class="qe-input qe-input-num qe-input-stock field-stock" value="<?= (float)$p['stock'] ?>"
+                                           data-original="<?= (float)$p['stock'] ?>" oninput="markDirty(<?= $pid ?>)" onkeydown="checkEnter(event, <?= $pid ?>)">
                                 </td>
-
-                                <!-- Action & Label Print Buttons -->
+                                <td style="text-align: center;">
+                                    <label class="erp-switch" title="<?= $isPicked ? 'Picked (toggle off to move back to Not Picked)' : 'Not Picked (toggle on to mark Picked)' ?>">
+                                        <input type="checkbox" class="field-picked-switch" <?= $isPicked ? 'checked' : '' ?> onchange="togglePickStatus(<?= $pid ?>, this)">
+                                        <span class="erp-switch-slider"></span>
+                                    </label>
+                                </td>
                                 <td style="text-align: center;">
                                     <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
-                                        <button type="button" class="qe-btn-update" id="btn_<?= (int)$p['id'] ?>" onclick="saveProduct(<?= (int)$p['id'] ?>)">
-                                            Update
+                                        <button type="button" class="qe-btn-update" id="btn_<?= $pid ?>" onclick="saveProduct(<?= $pid ?>)">
+                                            Save &amp; Mark as Picked
                                         </button>
                                         <div style="display: flex; align-items: center; gap: 3px; border-left: 1px solid #e2e8f0; padding-left: 5px;">
-                                            <input type="number" step="1" min="1" max="999" class="qe-input field-label-qty" value="3" 
-                                                   title="Label Quantity to print (3 per row)" onkeydown="if(event.key==='Enter') printRowLabel(<?= (int)$p['id'] ?>)">
-                                            <button type="button" class="qe-btn-print" onclick="printRowLabel(<?= (int)$p['id'] ?>)" title="Print Full Barcode Label (3 stickers in row)">
+                                            <input type="number" step="1" min="1" max="999" class="qe-input field-label-qty" value="3"
+                                                   title="Label Quantity to print (3 per row)" onkeydown="if(event.key==='Enter') printRowLabel(<?= $pid ?>)">
+                                            <button type="button" class="qe-btn-print" onclick="printRowLabel(<?= $pid ?>)" title="Print Full Barcode Label (3 stickers in row)">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                                                 Print
                                             </button>
-                                            <button type="button" class="qe-btn-price" onclick="printRowPriceOnly(<?= (int)$p['id'] ?>)" title="Print Price Only Labels (Company & Price)">
+                                            <button type="button" class="qe-btn-price" onclick="printRowPriceOnly(<?= $pid ?>)" title="Print Price Only Labels">
                                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                                                 Price
                                             </button>
                                         </div>
-                                        <button type="button" class="qe-btn-delete" onclick="deleteProduct(<?= (int)$p['id'] ?>, '<?= View::escape(addslashes($p['name'])) ?>')" title="Delete Product (Move to Trash Bin)">
+                                        <button type="button" class="qe-btn-delete" onclick="deleteProductFromRow(this, <?= $pid ?>)" title="Delete Product (Move to Trash Bin)">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                                         </button>
                                     </div>
@@ -704,18 +870,96 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Pinned Pagination Footer -->
+        <div class="qe-pagination-footer no-print">
+            <div id="qePaginationInfo">
+                Showing <strong id="qeRowCount"><?= count($products) ?></strong> of <strong id="qeFilteredTotal"><?= (int)$filteredTotal ?></strong>
+                (<span id="qeTabLabel"><?= $initialTab === 'picked' ? 'Picked' : 'Not Picked' ?></span>)
+            </div>
+            <div class="qe-page-controls">
+                <button type="button" id="btnPrevPage" class="qe-page-btn" onclick="goToPage(currentPage - 1)" <?= $page <= 1 ? 'disabled' : '' ?>>Prev</button>
+                <span id="qePageIndicator" style="font-weight: 600;">Page <?= (int)$page ?> of <?= (int)$totalPages ?></span>
+                <button type="button" id="btnNextPage" class="qe-page-btn" onclick="goToPage(currentPage + 1)" <?= $page >= $totalPages ? 'disabled' : '' ?>>Next</button>
+            </div>
+        </div>
     </div>
+</div>
+
+<!-- Floating Bottom Command Bar (Search + New) -->
+<div class="qe-floating-command-bar no-print">
+    <div class="qe-float-search-wrap">
+        <svg class="qe-float-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="qeSearchInput" class="qe-float-search-input" placeholder="Scan barcode or search Product Name, Barcode, SKU..." autofocus>
+        <button type="button" id="qeClearBtn" class="qe-float-clear" onclick="clearSearch()" title="Clear search">&times;</button>
+    </div>
+    <button type="button" class="qe-float-new-btn" onclick="openAddProductModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        + New
+    </button>
 </div>
 
 <!-- Toast Alert Box -->
 <div id="qeToast" class="qe-toast">
     <span id="qeToastIcon">✓</span>
-    <span id="qeToastMsg">Update saved successfully!</span>
+    <span id="qeToastMsg">Saved!</span>
 </div>
 
 <script>
+const CSRF_TOKEN = <?= json_encode($csrfToken) ?>;
+let activeTab = <?= json_encode($initialTab) ?>;
+let currentPage = <?= (int)$page ?>;
+let totalPages = <?= (int)$totalPages ?>;
+let currentLimit = <?= (int)$limit ?>;
 let searchTimeout = null;
 const modifiedRows = new Set();
+
+function updateTabCounters(notPickedCount, pickedCount) {
+    if (typeof notPickedCount === 'number') {
+        document.getElementById('badgeNotPicked').textContent = notPickedCount;
+    }
+    if (typeof pickedCount === 'number') {
+        document.getElementById('badgePicked').textContent = pickedCount;
+    }
+}
+
+function updatePaginationUi(data) {
+    currentPage = data.page || 1;
+    totalPages = data.total_pages || 1;
+    document.getElementById('qeRowCount').textContent = data.count || 0;
+    document.getElementById('qeFilteredTotal').textContent = data.filtered_total || 0;
+    document.getElementById('qeTabLabel').textContent = activeTab === 'picked' ? 'Picked' : 'Not Picked';
+    document.getElementById('qePageIndicator').textContent = `Page ${currentPage} of ${totalPages}`;
+    document.getElementById('btnPrevPage').disabled = currentPage <= 1;
+    document.getElementById('btnNextPage').disabled = currentPage >= totalPages;
+}
+
+function switchPickTab(tab) {
+    if (activeTab === tab) return;
+    activeTab = tab;
+    currentPage = 1;
+    modifiedRows.clear();
+    updateSaveAllBadge();
+
+    document.getElementById('tabNotPicked').classList.toggle('active', tab === 'not_picked');
+    document.getElementById('tabPicked').classList.toggle('active', tab === 'picked');
+
+    fetchProductList(document.getElementById('qeSearchInput').value.trim(), 1);
+}
+
+function goToPage(page) {
+    if (page < 1 || page > totalPages) return;
+    fetchProductList(document.getElementById('qeSearchInput').value.trim(), page);
+}
+
+function changePageLimit() {
+    currentLimit = parseInt(document.getElementById('qeLimitSelect').value, 10) || 100;
+    currentPage = 1;
+    fetchProductList(document.getElementById('qeSearchInput').value.trim(), 1);
+}
 
 function markDirty(id) {
     const row = document.getElementById('row_' + id);
@@ -766,9 +1010,23 @@ function checkEnter(event, id) {
     }
 }
 
+function removeRowSmoothly(row) {
+    if (!row) return;
+    row.classList.add('row-leaving');
+    setTimeout(() => {
+        row.remove();
+        const tbody = document.getElementById('qeTableBody');
+        const remaining = tbody.querySelectorAll('tr[data-id]').length;
+        document.getElementById('qeRowCount').textContent = remaining;
+        if (remaining === 0) {
+            fetchProductList(document.getElementById('qeSearchInput').value.trim(), currentPage);
+        }
+    }, 240);
+}
+
 function saveProduct(id) {
     const row = document.getElementById('row_' + id);
-    if (!row) return;
+    if (!row) return Promise.resolve(false);
 
     const btn = document.getElementById('btn_' + id);
     const nameInput = row.querySelector('.field-name');
@@ -788,20 +1046,19 @@ function saveProduct(id) {
     if (!name) {
         showToast('Product name cannot be empty', true);
         nameInput.focus();
-        return;
+        return Promise.resolve(false);
     }
     if (!barcode) {
         showToast('Barcode cannot be empty', true);
         barcodeInput.focus();
-        return;
+        return Promise.resolve(false);
     }
 
-    // Button loading state
-    const originalText = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="animation: spin 0.8s linear infinite;"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10"/></svg> Saving...';
+    btn.textContent = 'Saving...';
 
     const formData = new FormData();
+    formData.append('csrf_token', CSRF_TOKEN);
     formData.append('action', 'update_product');
     formData.append('id', id);
     formData.append('name', name);
@@ -811,7 +1068,7 @@ function saveProduct(id) {
     formData.append('selling_price', price);
     formData.append('stock', stock);
 
-    fetch('quick_products.php', {
+    return fetch('quick_products.php', {
         method: 'POST',
         body: formData
     })
@@ -820,9 +1077,8 @@ function saveProduct(id) {
         btn.disabled = false;
         if (res.success) {
             btn.classList.add('btn-saved');
-            btn.innerHTML = '✓ Saved!';
+            btn.textContent = '✓ Picked!';
 
-            // Update originals
             nameInput.dataset.original = name;
             if (skuInput) skuInput.dataset.original = sku;
             barcodeInput.dataset.original = barcode;
@@ -831,178 +1087,282 @@ function saveProduct(id) {
             stockInput.dataset.original = stock;
             row.dataset.sku = sku;
 
+            const pickSwitch = row.querySelector('.field-picked-switch');
+            if (pickSwitch) pickSwitch.checked = true;
+
             row.classList.remove('row-dirty');
             row.classList.add('row-saved');
             modifiedRows.delete(id);
             updateSaveAllBadge();
 
-            showToast(res.message || 'Product & stock updated successfully!');
+            updateTabCounters(res.not_picked_count, res.picked_count);
+            showToast(res.message || 'Product saved & marked as Picked!');
 
-            setTimeout(() => {
-                btn.classList.remove('btn-saved');
-                btn.innerHTML = 'Update';
-                row.classList.remove('row-saved');
-            }, 1800);
+            if (activeTab === 'not_picked') {
+                setTimeout(() => removeRowSmoothly(row), 350);
+            } else {
+                setTimeout(() => {
+                    btn.classList.remove('btn-saved');
+                    btn.textContent = 'Save & Mark as Picked';
+                    row.classList.remove('row-saved');
+                }, 1500);
+            }
+            return true;
         } else {
             btn.classList.add('btn-error');
-            btn.innerHTML = '✕ Error';
-            showToast(res.message || 'Failed to update product', true);
-
+            btn.textContent = '✕ Error';
+            showToast(res.message || 'Failed to save product', true);
             setTimeout(() => {
                 btn.classList.remove('btn-error');
-                btn.innerHTML = 'Update';
-            }, 2500);
+                btn.textContent = 'Save & Mark as Picked';
+            }, 2200);
+            return false;
         }
     })
     .catch(err => {
         btn.disabled = false;
-        btn.innerHTML = 'Update';
+        btn.textContent = 'Save & Mark as Picked';
         showToast('Network error while saving product.', true);
+        console.error(err);
+        return false;
+    });
+}
+
+async function saveAllModified() {
+    if (modifiedRows.size === 0) return;
+    const ids = Array.from(modifiedRows);
+    for (const id of ids) {
+        await saveProduct(id);
+    }
+}
+
+function togglePickStatus(id, checkboxEl) {
+    const newState = checkboxEl.checked ? 1 : 0;
+    const previousState = !checkboxEl.checked;
+    const row = document.getElementById('row_' + id);
+    checkboxEl.disabled = true;
+
+    const formData = new FormData();
+    formData.append('csrf_token', CSRF_TOKEN);
+    formData.append('action', 'toggle_pick');
+    formData.append('id', id);
+    formData.append('is_picked', newState);
+
+    fetch('quick_products.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(res => {
+        checkboxEl.disabled = false;
+        if (!res.success) {
+            checkboxEl.checked = previousState;
+            showToast(res.message || 'Failed to update pick status', true);
+            return;
+        }
+
+        updateTabCounters(res.not_picked_count, res.picked_count);
+        showToast(res.message || 'Pick status updated');
+
+        if ((activeTab === 'not_picked' && newState === 1) || (activeTab === 'picked' && newState === 0)) {
+            modifiedRows.delete(id);
+            updateSaveAllBadge();
+            removeRowSmoothly(row);
+        }
+    })
+    .catch(err => {
+        checkboxEl.disabled = false;
+        checkboxEl.checked = previousState;
+        showToast('Network error while updating pick status.', true);
         console.error(err);
     });
 }
 
-function saveAllModified() {
-    if (modifiedRows.size === 0) return;
-    const ids = Array.from(modifiedRows);
-    ids.forEach(id => {
-        saveProduct(id);
+function resetAllPicked() {
+    const pickedCount = parseInt(document.getElementById('badgePicked').textContent || '0', 10);
+    if (pickedCount === 0) {
+        showToast('All products are already in Not Picked.', false);
+        return;
+    }
+
+    if (!confirm(`Untick all ${pickedCount} Picked product(s) and move them back to Not Picked?`)) {
+        return;
+    }
+
+    const btn = document.getElementById('btnResetAllPicked');
+    btn.disabled = true;
+
+    const formData = new FormData();
+    formData.append('csrf_token', CSRF_TOKEN);
+    formData.append('action', 'reset_all_picked');
+
+    fetch('quick_products.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(res => {
+        btn.disabled = false;
+        if (res.success) {
+            updateTabCounters(res.not_picked_count, res.picked_count);
+            showToast(res.message || 'All products reset to Not Picked!');
+            fetchProductList(document.getElementById('qeSearchInput').value.trim(), 1);
+        } else {
+            showToast(res.message || 'Failed to reset picked status', true);
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        showToast('Network error while resetting picked status.', true);
+        console.error(err);
     });
 }
 
-// ─── Real-Time Search Engine ──────────────────────────────────────────────────
+// ─── Real-Time Search & Tab Fetch Engine ─────────────────────────────────────
 const searchInput = document.getElementById('qeSearchInput');
 const clearBtn = document.getElementById('qeClearBtn');
 
 searchInput.addEventListener('input', function() {
     const q = this.value.trim();
-    if (q.length > 0) {
-        clearBtn.style.display = 'block';
-    } else {
-        clearBtn.style.display = 'none';
-    }
+    clearBtn.style.display = q.length > 0 ? 'inline-block' : 'none';
 
     if (searchTimeout) clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
-        performRealtimeSearch(q);
+        currentPage = 1;
+        fetchProductList(q, 1);
     }, 180);
+});
+
+searchInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        if (searchTimeout) clearTimeout(searchTimeout);
+        fetchProductList(this.value.trim(), 1, true);
+    }
 });
 
 function clearSearch() {
     searchInput.value = '';
     clearBtn.style.display = 'none';
-    performRealtimeSearch('');
+    currentPage = 1;
+    fetchProductList('', 1);
     searchInput.focus();
 }
 
-function performRealtimeSearch(query) {
-    const qLower = query.toLowerCase();
-
-    fetch('quick_products.php?action=search&q=' + encodeURIComponent(query))
+function fetchProductList(query, page = 1, fromEnter = false) {
+    const url = `quick_products.php?action=search&tab=${encodeURIComponent(activeTab)}&q=${encodeURIComponent(query)}&page=${page}&limit=${currentLimit}`;
+    fetch(url)
     .then(r => r.json())
     .then(res => {
         if (!res.success) return;
+        updateTabCounters(res.not_picked_count, res.picked_count);
+        updatePaginationUi(res);
         renderSearchResults(res.products, query);
+
+        if (fromEnter && res.products.length === 1) {
+            const firstStock = document.querySelector('#qeTableBody tr[data-id] .field-stock');
+            if (firstStock) {
+                firstStock.focus();
+                firstStock.select();
+            }
+        }
     })
     .catch(err => {
-        // Fallback: Client-side row hide/show if server fetch fails
-        filterClientRows(qLower);
+        console.error(err);
     });
 }
 
-function filterClientRows(qLower) {
-    const rows = document.querySelectorAll('#qeTableBody tr[data-id]');
-    let visibleCount = 0;
-    rows.forEach(row => {
-        const name = row.querySelector('.field-name').value.toLowerCase();
-        const barcode = row.querySelector('.field-barcode').value.toLowerCase();
-        const skuEl = row.querySelector('.field-sku');
-        const sku = skuEl ? skuEl.value.toLowerCase() : '';
-        if (name.includes(qLower) || barcode.includes(qLower) || sku.includes(qLower)) {
-            row.style.display = '';
-            visibleCount++;
-        } else {
-            row.style.display = 'none';
-        }
-    });
-    document.getElementById('qeRowCount').textContent = visibleCount;
+function buildProductRowHtml(p, extraClass = '') {
+    const isDirty = modifiedRows.has(parseInt(p.id, 10));
+    const isPicked = parseInt(p.is_picked || 0, 10) === 1;
+    const cls = [extraClass, isDirty ? 'row-dirty' : ''].filter(Boolean).join(' ');
+
+    return `
+        <tr id="row_${p.id}" data-id="${p.id}" data-sku="${escapeHtml(p.sku || '')}" class="${cls}">
+            <td>
+                <span style="font-weight: 700; color: #475569;">#${p.id}</span>
+            </td>
+            <td>
+                <input type="text" class="qe-input field-name" value="${escapeHtml(p.name)}"
+                       data-original="${escapeHtml(p.name)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
+            </td>
+            <td>
+                <input type="text" class="qe-input field-sku" style="font-family: monospace;" value="${escapeHtml(p.sku || '')}"
+                       data-original="${escapeHtml(p.sku || '')}" placeholder="SKU" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
+            </td>
+            <td>
+                <input type="text" class="qe-input field-barcode" style="font-family: monospace;" value="${escapeHtml(p.barcode)}"
+                       data-original="${escapeHtml(p.barcode)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
+            </td>
+            <td>
+                <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-cost" value="${parseFloat(p.cost || 0).toFixed(2)}"
+                       data-original="${parseFloat(p.cost || 0).toFixed(2)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
+            </td>
+            <td>
+                <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-price" value="${parseFloat(p.selling_price || 0).toFixed(2)}"
+                       data-original="${parseFloat(p.selling_price || 0).toFixed(2)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
+            </td>
+            <td>
+                <input type="number" step="1" class="qe-input qe-input-num qe-input-stock field-stock" value="${parseFloat(p.stock || 0)}"
+                       data-original="${parseFloat(p.stock || 0)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
+            </td>
+            <td style="text-align: center;">
+                <label class="erp-switch" title="${isPicked ? 'Picked (toggle off to move back to Not Picked)' : 'Not Picked (toggle on to mark Picked)'}">
+                    <input type="checkbox" class="field-picked-switch" ${isPicked ? 'checked' : ''} onchange="togglePickStatus(${p.id}, this)">
+                    <span class="erp-switch-slider"></span>
+                </label>
+            </td>
+            <td style="text-align: center;">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                    <button type="button" class="qe-btn-update" id="btn_${p.id}" onclick="saveProduct(${p.id})">
+                        Save &amp; Mark as Picked
+                    </button>
+                    <div style="display: flex; align-items: center; gap: 3px; border-left: 1px solid #e2e8f0; padding-left: 5px;">
+                        <input type="number" step="1" min="1" max="999" class="qe-input field-label-qty" value="3"
+                               title="Label Quantity to print (3 per row)" onkeydown="if(event.key==='Enter') printRowLabel(${p.id})">
+                        <button type="button" class="qe-btn-print" onclick="printRowLabel(${p.id})" title="Print Full Barcode Label (3 stickers in row)">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                            Print
+                        </button>
+                        <button type="button" class="qe-btn-price" onclick="printRowPriceOnly(${p.id})" title="Print Price Only Labels">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                            Price
+                        </button>
+                    </div>
+                    <button type="button" class="qe-btn-delete" onclick="deleteProductFromRow(this, ${p.id})" title="Delete Product (Move to Trash Bin)">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `;
 }
 
 function renderSearchResults(products, query) {
     const tbody = document.getElementById('qeTableBody');
-    document.getElementById('qeRowCount').textContent = products.length;
 
     if (products.length === 0) {
+        const emptyTitle = query
+            ? 'No matching products found'
+            : (activeTab === 'picked' ? 'No picked products yet' : 'All products have been picked!');
+        const emptySub = query
+            ? `No products match "${escapeHtml(query)}" in ${activeTab === 'picked' ? 'Picked' : 'Not Picked'}`
+            : (activeTab === 'picked'
+                ? 'Edit or scan a product in Not Picked and click Save & Mark as Picked.'
+                : 'Switch to the Picked tab to review items, or click Untick All to start a fresh session.');
+
         tbody.innerHTML = `
-            <tr>
-                <td colspan="8" style="padding: 3rem; text-align: center; color: #64748b;">
-                    <div style="font-size: 1.05rem; font-weight: 700; color: #1e293b;">No matching products found</div>
-                    <div style="font-size: 0.82rem; margin-top: 4px;">No products match "${escapeHtml(query)}"</div>
+            <tr id="noRowsNotice">
+                <td colspan="9" style="padding: 3rem; text-align: center; color: #64748b;">
+                    <div style="font-size: 1.05rem; font-weight: 700; color: #1e293b;">${emptyTitle}</div>
+                    <div style="font-size: 0.82rem; margin-top: 4px;">${emptySub}</div>
                 </td>
             </tr>
         `;
         return;
     }
 
-    let html = '';
-    products.forEach(p => {
-        const isDirty = modifiedRows.has(parseInt(p.id));
-        html += `
-            <tr id="row_${p.id}" data-id="${p.id}" data-sku="${escapeHtml(p.sku || '')}" class="${isDirty ? 'row-dirty' : ''}">
-                <td>
-                    <span style="font-weight: 800; color: #475569;">#${p.id}</span>
-                </td>
-                <td>
-                    <input type="text" class="qe-input field-name" value="${escapeHtml(p.name)}" 
-                           data-original="${escapeHtml(p.name)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-                </td>
-                <td>
-                    <input type="text" class="qe-input field-sku" style="font-family: monospace;" value="${escapeHtml(p.sku || '')}" 
-                           data-original="${escapeHtml(p.sku || '')}" placeholder="SKU" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-                </td>
-                <td>
-                    <input type="text" class="qe-input field-barcode" style="font-family: monospace;" value="${escapeHtml(p.barcode)}" 
-                           data-original="${escapeHtml(p.barcode)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-                </td>
-                <td>
-                    <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-cost" value="${parseFloat(p.cost || 0).toFixed(2)}" 
-                           data-original="${parseFloat(p.cost || 0).toFixed(2)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-                </td>
-                <td>
-                    <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-price" value="${parseFloat(p.selling_price || 0).toFixed(2)}" 
-                           data-original="${parseFloat(p.selling_price || 0).toFixed(2)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-                </td>
-                <td>
-                    <input type="number" step="1" class="qe-input qe-input-num qe-input-stock field-stock" value="${parseFloat(p.stock || 0)}" 
-                           data-original="${parseFloat(p.stock || 0)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-                </td>
-                <td style="text-align: center;">
-                    <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
-                        <button type="button" class="qe-btn-update" id="btn_${p.id}" onclick="saveProduct(${p.id})">
-                            Update
-                        </button>
-                        <div style="display: flex; align-items: center; gap: 3px; border-left: 1px solid #e2e8f0; padding-left: 5px;">
-                            <input type="number" step="1" min="1" max="999" class="qe-input field-label-qty" value="3" 
-                                   title="Label Quantity to print (3 per row)" onkeydown="if(event.key==='Enter') printRowLabel(${p.id})">
-                            <button type="button" class="qe-btn-print" onclick="printRowLabel(${p.id})" title="Print Full Barcode Label (3 stickers in row)">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                                Print
-                            </button>
-                            <button type="button" class="qe-btn-price" onclick="printRowPriceOnly(${p.id})" title="Print Price Only Labels (Company & Price)">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                                Price
-                            </button>
-                        </div>
-                        <button type="button" class="qe-btn-delete" onclick="deleteProduct(${p.id}, '${escapeHtml(p.name)}')" title="Delete Product (Move to Trash Bin)">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `;
-    });
-
-    tbody.innerHTML = html;
+    tbody.innerHTML = products.map(p => buildProductRowHtml(p)).join('');
 }
 
 function showToast(msg, isError = false) {
@@ -1072,7 +1432,6 @@ function applyLabelConfigCss() {
     root.style.setProperty('--lbl-gap-y', cfg.gap_y_mm + 'mm');
 }
 
-// Apply on initial load
 applyLabelConfigCss();
 
 let currentPrintPayload = null;
@@ -1140,14 +1499,12 @@ function executeThermalPrint(payload) {
                 }
                 labelsCreated++;
             } else {
-                // Blank spacer preserving 3-column physical thermal alignment
                 itemsInRowHtml += '<div class="label-blank-3"></div>';
             }
         }
         rowsHtml += `<div class="label-row-3">${itemsInRowHtml}</div>`;
     }
 
-    // Print through isolated iframe to eliminate host application bleed and extra blank sheets
     triggerThermalIframePrint(rowsHtml, cfg);
 }
 
@@ -1164,10 +1521,8 @@ function createPriceOnlyLabelHtml(item, cfg) {
 }
 
 function createSingleBarcodeLabelHtml(item, cfg) {
-    // 1. Product Name (Bigger font, no company header above it)
     const nameHtml = `<div class="lbl-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>`;
 
-    // 2. SVG Barcode (Bigger height & optimized density for 1D laser scanners)
     let barcodeSvg = '';
     if (window.CurtissCode128 && typeof CurtissCode128.generateSVG === 'function') {
         barcodeSvg = CurtissCode128.generateSVG(item.barcode, {
@@ -1181,12 +1536,10 @@ function createSingleBarcodeLabelHtml(item, cfg) {
         barcodeSvg = `<div style="font-family:monospace; font-weight:800; font-size:8pt;">*${escapeHtml(item.barcode)}*</div>`;
     }
 
-    // 3. Product SKU / Code (Bigger font under barcode)
     const skuHtml = (cfg.show_sku !== false)
-        ? `<div class="lbl-sku">${escapeHtml(item.code)}</div>` 
+        ? `<div class="lbl-sku">${escapeHtml(item.code)}</div>`
         : '';
 
-    // 4. Price at bottom
     const priceFormatted = `${cfg.price_prefix} ${item.price.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
 
     return `
@@ -1227,11 +1580,7 @@ function triggerThermalIframePrint(rowsHtml, cfg) {
             size: ${cfg.row_width_mm}mm ${cfg.label_height_mm}mm;
             margin: 0mm !important;
         }
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body {
             width: ${cfg.row_width_mm}mm !important;
             margin: 0 !important;
@@ -1255,10 +1604,7 @@ function triggerThermalIframePrint(rowsHtml, cfg) {
             page-break-after: always !important;
             break-after: page !important;
         }
-        .label-row-3:last-child {
-            page-break-after: avoid !important;
-            break-after: avoid !important;
-        }
+        .label-row-3:last-child { page-break-after: avoid !important; break-after: avoid !important; }
         .label-item-3 {
             width: ${cfg.label_width_mm}mm !important;
             max-width: ${cfg.label_width_mm}mm !important;
@@ -1275,24 +1621,14 @@ function triggerThermalIframePrint(rowsHtml, cfg) {
             background: #ffffff !important;
             color: #000000 !important;
         }
-        .label-item-price-only {
-            justify-content: center !important;
-            gap: 1mm !important;
-            padding: 0.5mm 0.5mm !important;
-        }
-        .label-blank-3 {
-            width: ${cfg.label_width_mm}mm !important;
-            height: 14.8mm !important;
-            visibility: hidden !important;
-        }
+        .label-item-price-only { justify-content: center !important; gap: 1mm !important; padding: 0.5mm 0.5mm !important; }
+        .label-blank-3 { width: ${cfg.label_width_mm}mm !important; height: 14.8mm !important; visibility: hidden !important; }
         .lbl-company {
             font-family: Arial, Helvetica, sans-serif !important;
             font-size: 4.8pt !important;
             font-weight: 900 !important;
-            letter-spacing: 0px !important;
             text-transform: uppercase !important;
             line-height: 1 !important;
-            margin: 0 !important;
             color: #000000 !important;
             width: 100% !important;
             white-space: nowrap !important;
@@ -1304,7 +1640,6 @@ function triggerThermalIframePrint(rowsHtml, cfg) {
             font-size: 7.2pt !important;
             font-weight: 800 !important;
             line-height: 1.1 !important;
-            margin: 0 !important;
             max-height: 3.2mm !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;
@@ -1322,11 +1657,7 @@ function triggerThermalIframePrint(rowsHtml, cfg) {
             margin: 0.2mm auto !important;
             overflow: hidden !important;
         }
-        .lbl-barcode svg {
-            width: 100% !important;
-            height: 100% !important;
-            max-height: 6.2mm !important;
-        }
+        .lbl-barcode svg { width: 100% !important; height: 100% !important; max-height: 6.2mm !important; }
         .lbl-sku {
             font-family: 'Courier New', Courier, monospace !important;
             font-size: 7.5pt !important;
@@ -1341,33 +1672,9 @@ function triggerThermalIframePrint(rowsHtml, cfg) {
             overflow: hidden !important;
             text-overflow: ellipsis !important;
         }
-        .lbl-bottom {
-            width: 100% !important;
-            display: flex !important;
-            justify-content: center !important;
-            align-items: center !important;
-            line-height: 1 !important;
-            margin: 0 !important;
-            text-align: center !important;
-        }
-        .lbl-price {
-            font-family: Arial, Helvetica, sans-serif !important;
-            font-size: 8.5pt !important;
-            font-weight: 900 !important;
-            color: #000000 !important;
-            white-space: nowrap !important;
-            text-align: center !important;
-        }
-        .lbl-price-large {
-            font-family: Arial, Helvetica, sans-serif !important;
-            font-size: 13pt !important;
-            font-weight: 900 !important;
-            color: #000000 !important;
-            line-height: 1.1 !important;
-            text-align: center !important;
-            white-space: nowrap !important;
-            letter-spacing: -0.2px !important;
-        }
+        .lbl-bottom { width: 100% !important; display: flex !important; justify-content: center !important; align-items: center !important; line-height: 1 !important; }
+        .lbl-price { font-family: Arial, Helvetica, sans-serif !important; font-size: 8.5pt !important; font-weight: 900 !important; color: #000000 !important; white-space: nowrap !important; }
+        .lbl-price-large { font-family: Arial, Helvetica, sans-serif !important; font-size: 13pt !important; font-weight: 900 !important; color: #000000 !important; line-height: 1.1 !important; white-space: nowrap !important; }
     </style>
 </head>
 <body>
@@ -1411,7 +1718,7 @@ function renderPreviewSheet(payload, cfg) {
 
     const rowsNeeded = Math.ceil(totalQty / 3);
     const modeLabel = (payload.mode === 'price_only') ? 'Price Tag (Company & Price)' : 'Barcode Label';
-    document.getElementById('prevStatsText').innerHTML = 
+    document.getElementById('prevStatsText').innerHTML =
         `Mode: <strong>${modeLabel}</strong> &bull; Total Labels: <strong>${totalQty}</strong> &bull; Total Rows: <strong>${rowsNeeded}</strong>`;
 
     let labelsRendered = 0;
@@ -1463,7 +1770,6 @@ function createPreviewCardElement(item, cfg) {
 
     const priceFormatted = `${cfg.price_prefix} ${item.price.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
 
-    // Price-Only Card Preview
     if (item.mode === 'price_only') {
         card.style.justifyContent = 'center';
         card.style.gap = '6px';
@@ -1478,7 +1784,6 @@ function createPreviewCardElement(item, cfg) {
         return card;
     }
 
-    // Barcode Card Preview
     card.style.justifyContent = 'space-between';
     let barcodeSvg = '';
     if (window.CurtissCode128 && typeof CurtissCode128.generateSVG === 'function') {
@@ -1532,7 +1837,6 @@ function executeModalPrint() {
     const qty = parseInt(document.getElementById('prevModalQty').value) || currentPrintPayload.quantity || 3;
     currentPrintPayload.quantity = qty;
 
-    // Check direct print checkbox
     const directChk = document.getElementById('chkSkipPreview');
     if (directChk && directChk.checked) {
         const cfg = getLabelConfig();
@@ -1563,15 +1867,15 @@ function openLabelConfigModal() {
 
 function saveLabelConfigFromModal() {
     const cfg = {
-        company_name: document.getElementById('cfgCompanyName').value.trim() || 'Falcon Stationery (PVT) LTD',
+        company_name: document.getElementById('cfgCompanyName').value.trim() || 'Falcon Stationery',
         show_company: document.getElementById('cfgShowCompany').checked,
         show_sku: document.getElementById('cfgShowSku').checked,
         price_prefix: document.getElementById('cfgPricePrefix').value.trim() || 'Rs.',
-        label_width_mm: parseFloat(document.getElementById('cfgLabelWidth').value) || 31.5,
-        label_height_mm: parseFloat(document.getElementById('cfgLabelHeight').value) || 16.0,
-        row_width_mm: parseFloat(document.getElementById('cfgRowWidth').value) || 100.0,
-        gap_x_mm: parseFloat(document.getElementById('cfgGapX').value) || 2.0,
-        gap_y_mm: parseFloat(document.getElementById('cfgGapY').value) || 2.0,
+        label_width_mm: parseFloat(document.getElementById('cfgLabelWidth').value) || 30.0,
+        label_height_mm: parseFloat(document.getElementById('cfgLabelHeight').value) || 15.0,
+        row_width_mm: parseFloat(document.getElementById('cfgRowWidth').value) || 99.0,
+        gap_x_mm: parseFloat(document.getElementById('cfgGapX').value) || 3.0,
+        gap_y_mm: parseFloat(document.getElementById('cfgGapY').value) || 0.0,
         direct_print: document.getElementById('cfgDirectPrint').checked
     };
 
@@ -1591,13 +1895,17 @@ function resetLabelConfigDefaults() {
 }
 
 // ─── Delete Product (Move to Trash Bin) ──────────────────────────────────────
-function deleteProduct(id, name) {
+function deleteProductFromRow(btnEl, id) {
+    const row = btnEl ? btnEl.closest('tr') : document.getElementById('row_' + id);
+    const nameInput = row ? row.querySelector('.field-name') : null;
+    const name = nameInput ? nameInput.value.trim() : `#${id}`;
+
     if (!confirm(`Are you sure you want to delete "${name}"?\nThis will move the product to the Trash Bin.`)) {
         return;
     }
 
-    const row = document.getElementById('row_' + id);
     const formData = new FormData();
+    formData.append('csrf_token', CSRF_TOKEN);
     formData.append('action', 'delete_product');
     formData.append('id', id);
 
@@ -1608,18 +1916,10 @@ function deleteProduct(id, name) {
     .then(r => r.json())
     .then(res => {
         if (res.success) {
-            if (row) {
-                row.style.transition = 'all 0.28s ease';
-                row.style.opacity = '0';
-                row.style.transform = 'translateX(25px)';
-                setTimeout(() => {
-                    row.remove();
-                    const rowCount = document.getElementById('qeRowCount');
-                    const totalCount = document.getElementById('qeTotalCount');
-                    if (rowCount) rowCount.textContent = Math.max(0, parseInt(rowCount.textContent) - 1);
-                    if (totalCount) totalCount.textContent = Math.max(0, parseInt(totalCount.textContent) - 1);
-                }, 280);
-            }
+            modifiedRows.delete(id);
+            updateSaveAllBadge();
+            updateTabCounters(res.not_picked_count, res.picked_count);
+            removeRowSmoothly(row);
             showToast(res.message || 'Product moved to Trash Bin');
         } else {
             showToast(res.message || 'Failed to delete product', true);
@@ -1634,6 +1934,7 @@ function deleteProduct(id, name) {
 // ─── Quick Add Product Modal & Submission ─────────────────────────────────────
 function openAddProductModal() {
     document.getElementById('add_name').value = '';
+    document.getElementById('add_sku').value = '';
     document.getElementById('add_barcode').value = '';
     document.getElementById('add_cost').value = '0.00';
     document.getElementById('add_selling_price').value = '0.00';
@@ -1646,11 +1947,9 @@ function openAddProductModal() {
 }
 
 function generateAutoBarcode() {
-    // Generate a clean 12-digit EAN/Code-128 numeric barcode
     const ts = Date.now().toString().slice(-7);
     const rnd = Math.floor(10000 + Math.random() * 90000).toString();
-    const barcode = ts + rnd;
-    document.getElementById('add_barcode').value = barcode;
+    document.getElementById('add_barcode').value = ts + rnd;
 }
 
 function submitAddProduct(keepOpen = false) {
@@ -1686,6 +1985,7 @@ function submitAddProduct(keepOpen = false) {
     btn.innerHTML = 'Saving...';
 
     const formData = new FormData();
+    formData.append('csrf_token', CSRF_TOKEN);
     formData.append('action', 'add_product');
     formData.append('name', name);
     formData.append('sku', sku);
@@ -1705,9 +2005,13 @@ function submitAddProduct(keepOpen = false) {
 
         if (res.success && res.product) {
             const p = res.product;
-            prependProductRow(p);
+            updateTabCounters(res.not_picked_count, res.picked_count);
 
-            showToast(res.message || `Product '${p.name}' created successfully!`);
+            if (activeTab === 'picked') {
+                prependProductRow(p);
+            }
+
+            showToast(res.message || `Product '${p.name}' created & marked as Picked!`);
 
             if (keepOpen) {
                 nameInput.value = '';
@@ -1737,71 +2041,17 @@ function prependProductRow(p) {
     const noRows = document.getElementById('noRowsNotice');
     if (noRows) noRows.remove();
 
-    const rowHtml = `
-        <tr id="row_${p.id}" data-id="${p.id}" data-sku="${escapeHtml(p.sku || p.barcode)}" class="row-saved">
-            <td>
-                <span style="font-weight: 800; color: #475569;">#${p.id}</span>
-            </td>
-            <td>
-                <input type="text" class="qe-input field-name" value="${escapeHtml(p.name)}" 
-                       data-original="${escapeHtml(p.name)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-            </td>
-            <td>
-                <input type="text" class="qe-input field-sku" style="font-family: monospace;" value="${escapeHtml(p.sku || '')}" 
-                       data-original="${escapeHtml(p.sku || '')}" placeholder="SKU" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-            </td>
-            <td>
-                <input type="text" class="qe-input field-barcode" style="font-family: monospace;" value="${escapeHtml(p.barcode)}" 
-                       data-original="${escapeHtml(p.barcode)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-            </td>
-            <td>
-                <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-cost" value="${parseFloat(p.cost || 0).toFixed(2)}" 
-                       data-original="${parseFloat(p.cost || 0).toFixed(2)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-            </td>
-            <td>
-                <input type="number" step="0.01" min="0" class="qe-input qe-input-num field-price" value="${parseFloat(p.selling_price || 0).toFixed(2)}" 
-                       data-original="${parseFloat(p.selling_price || 0).toFixed(2)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-            </td>
-            <td>
-                <input type="number" step="1" class="qe-input qe-input-num qe-input-stock field-stock" value="${parseFloat(p.stock || 0)}" 
-                       data-original="${parseFloat(p.stock || 0)}" oninput="markDirty(${p.id})" onkeydown="checkEnter(event, ${p.id})">
-            </td>
-            <td style="text-align: center;">
-                <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
-                    <button type="button" class="qe-btn-update" id="btn_${p.id}" onclick="saveProduct(${p.id})">
-                        Update
-                    </button>
-                    <div style="display: flex; align-items: center; gap: 3px; border-left: 1px solid #e2e8f0; padding-left: 5px;">
-                        <input type="number" step="1" min="1" max="999" class="qe-input field-label-qty" value="3" 
-                               title="Label Quantity to print (3 per row)" onkeydown="if(event.key==='Enter') printRowLabel(${p.id})">
-                        <button type="button" class="qe-btn-print" onclick="printRowLabel(${p.id})" title="Print Full Barcode Label (3 stickers in row)">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                            Print
-                        </button>
-                        <button type="button" class="qe-btn-price" onclick="printRowPriceOnly(${p.id})" title="Print Price Only Labels (Company & Price)">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                            Price
-                        </button>
-                    </div>
-                    <button type="button" class="qe-btn-delete" onclick="deleteProduct(${p.id}, '${escapeHtml(p.name)}')" title="Delete Product (Move to Trash Bin)">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                    </button>
-                </div>
-            </td>
-        </tr>
-    `;
-
-    tbody.insertAdjacentHTML('afterbegin', rowHtml);
+    tbody.insertAdjacentHTML('afterbegin', buildProductRowHtml(p, 'row-saved'));
 
     const rowCount = document.getElementById('qeRowCount');
-    const totalCount = document.getElementById('qeTotalCount');
-    if (rowCount) rowCount.textContent = parseInt(rowCount.textContent || 0) + 1;
-    if (totalCount) totalCount.textContent = parseInt(totalCount.textContent || 0) + 1;
+    const filteredTotal = document.getElementById('qeFilteredTotal');
+    if (rowCount) rowCount.textContent = parseInt(rowCount.textContent || 0, 10) + 1;
+    if (filteredTotal) filteredTotal.textContent = parseInt(filteredTotal.textContent || 0, 10) + 1;
 
     setTimeout(() => {
         const addedRow = document.getElementById('row_' + p.id);
         if (addedRow) addedRow.classList.remove('row-saved');
-    }, 2500);
+    }, 2200);
 }
 
 function closeQeModal(modalId) {
@@ -1809,7 +2059,6 @@ function closeQeModal(modalId) {
     if (modal) modal.classList.remove('active');
 }
 
-// Close modals on Escape key
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeQeModal('modalAddProduct');
@@ -1822,28 +2071,24 @@ document.addEventListener('keydown', function(e) {
 <!-- Hidden Container for Printing Thermal 3-Up Labels -->
 <div id="printLabelContainer"></div>
 
-<!-- ══════════════════════════════════════════════════════════════
-     MODAL: QUICK ADD PRODUCT
-     ══════════════════════════════════════════════════════════════ -->
+<!-- MODAL: QUICK ADD PRODUCT -->
 <div class="qe-modal-overlay" id="modalAddProduct">
     <div class="qe-modal-box" style="width: 580px;">
         <div class="qe-modal-header">
             <div>
-                <div style="font-weight: 800; font-size: 1.15rem; color: #0f172a;">+ Add New Product</div>
-                <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">Fast inline catalog creation & initial stock entry</div>
+                <div style="font-weight: 800; font-size: 1.1rem; color: #0f172a;">+ Add New Product</div>
+                <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">Creates product &amp; marks it as Picked automatically</div>
             </div>
             <button type="button" onclick="closeQeModal('modalAddProduct')" style="background:none; border:none; font-size:1.5rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
         </div>
 
         <div class="qe-modal-body" style="background:#ffffff;">
             <form onsubmit="event.preventDefault(); submitAddProduct(false);">
-                <!-- Product Name -->
                 <div style="margin-bottom: 14px;">
                     <label style="display:block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">Product Name *</label>
                     <input type="text" id="add_name" class="qe-input" placeholder="e.g. Atlas CR Exercise Book 120 Pages" required autofocus>
                 </div>
 
-                <!-- SKU & Barcode in grid -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
                     <div>
                         <label style="display:block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">SKU <span style="font-size: 0.72rem; color: #64748b; font-weight: 400;">(Optional)</span></label>
@@ -1852,13 +2097,12 @@ document.addEventListener('keydown', function(e) {
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                             <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">Barcode *</label>
-                            <button type="button" onclick="generateAutoBarcode()" style="background: none; border: none; font-size: 0.72rem; color: #2563eb; cursor: pointer; font-weight: 700; padding: 0;" title="Auto-generate numeric barcode">⚡ Generate</button>
+                            <button type="button" onclick="generateAutoBarcode()" style="background: none; border: none; font-size: 0.72rem; color: #2563eb; cursor: pointer; font-weight: 700; padding: 0;" title="Auto-generate numeric barcode">Generate</button>
                         </div>
                         <input type="text" id="add_barcode" class="qe-input" placeholder="Scan or enter barcode" style="font-family: monospace;" required>
                     </div>
                 </div>
 
-                <!-- Cost, Price, Stock -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 8px;">
                     <div>
                         <label style="display:block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 4px;">Cost (LKR)</label>
@@ -1879,13 +2123,13 @@ document.addEventListener('keydown', function(e) {
         <div class="qe-modal-footer">
             <span style="font-size: 0.76rem; color: #94a3b8;">Enter submits form automatically</span>
             <div style="display: flex; gap: 8px;">
-                <button type="button" class="btn btn-secondary" onclick="closeQeModal('modalAddProduct')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
+                <button type="button" onclick="closeQeModal('modalAddProduct')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
                     Cancel
                 </button>
-                <button type="button" class="btn btn-primary" id="btnSubmitAddAndAnother" onclick="submitAddProduct(true)" style="padding: 0.5rem 1.1rem; border-radius: 8px; font-weight: 700; background: #1e293b; color: #ffffff; border: none; cursor: pointer;">
+                <button type="button" id="btnSubmitAddAndAnother" onclick="submitAddProduct(true)" style="padding: 0.5rem 1.1rem; border-radius: 8px; font-weight: 700; background: #1e293b; color: #ffffff; border: none; cursor: pointer;">
                     Save &amp; Add Another
                 </button>
-                <button type="button" class="btn btn-primary" id="btnSubmitAdd" onclick="submitAddProduct(false)" style="padding: 0.5rem 1.3rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
+                <button type="button" id="btnSubmitAdd" onclick="submitAddProduct(false)" style="padding: 0.5rem 1.3rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
                     Save Product
                 </button>
             </div>
@@ -1893,9 +2137,7 @@ document.addEventListener('keydown', function(e) {
     </div>
 </div>
 
-<!-- ══════════════════════════════════════════════════════════════
-     MODAL: LIVE PRINT PREVIEW (3 STICKERS PER ROW)
-     ══════════════════════════════════════════════════════════════ -->
+<!-- MODAL: LIVE PRINT PREVIEW (3 STICKERS PER ROW) -->
 <div class="qe-modal-overlay" id="modalLabelPreview">
     <div class="qe-modal-box">
         <div class="qe-modal-header">
@@ -1909,7 +2151,6 @@ document.addEventListener('keydown', function(e) {
         </div>
 
         <div class="qe-modal-body">
-            <!-- Quantity Toolbar -->
             <div style="display: flex; justify-content: space-between; align-items: center; background: #ffffff; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 14px;">
                 <div id="prevStatsText" style="font-size: 0.85rem; color: #475569;">
                     Layout: <strong>3 stickers in row</strong>
@@ -1924,7 +2165,6 @@ document.addEventListener('keydown', function(e) {
                 </div>
             </div>
 
-            <!-- Visual Preview Sheet of 3-across stickers -->
             <div id="previewSheetWrapper" style="max-height: 400px; overflow-y: auto; padding: 6px;"></div>
         </div>
 
@@ -1933,10 +2173,10 @@ document.addEventListener('keydown', function(e) {
                 <input type="checkbox" id="chkSkipPreview"> Skip preview and print directly on table button click
             </label>
             <div style="display: flex; gap: 8px;">
-                <button type="button" class="btn btn-secondary" onclick="closeQeModal('modalLabelPreview')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
+                <button type="button" onclick="closeQeModal('modalLabelPreview')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
                     Cancel
                 </button>
-                <button type="button" class="btn btn-primary" onclick="executeModalPrint()" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 1.3rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
+                <button type="button" onclick="executeModalPrint()" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 1.3rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                     Print Labels Now
                 </button>
@@ -1945,27 +2185,23 @@ document.addEventListener('keydown', function(e) {
     </div>
 </div>
 
-<!-- ══════════════════════════════════════════════════════════════
-     MODAL: LABEL CALIBRATION & SETUP (3-UP)
-     ══════════════════════════════════════════════════════════════ -->
+<!-- MODAL: LABEL CALIBRATION & SETUP (3-UP) -->
 <div class="qe-modal-overlay" id="modalLabelConfig">
     <div class="qe-modal-box" style="width: 580px;">
         <div class="qe-modal-header">
             <div>
                 <div style="font-weight: 800; font-size: 1.1rem; color: #0f172a;">3-Up Barcode Label Setup</div>
-                <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">Calibrate sticker roll sizing & header text</div>
+                <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">Calibrate sticker roll sizing &amp; header text</div>
             </div>
             <button type="button" onclick="closeQeModal('modalLabelConfig')" style="background:none; border:none; font-size:1.5rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
         </div>
 
         <div class="qe-modal-body" style="background:#ffffff;">
-            <!-- Company Name -->
             <div style="margin-bottom: 14px;">
                 <label style="display:block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">Company Name Header</label>
                 <input type="text" id="cfgCompanyName" class="qe-input" value="Falcon Stationery" placeholder="e.g. Falcon Stationery">
             </div>
 
-            <!-- Options -->
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #334155; cursor: pointer;">
                     <input type="checkbox" id="cfgShowCompany" checked> Print Company Header
@@ -1975,13 +2211,11 @@ document.addEventListener('keydown', function(e) {
                 </label>
             </div>
 
-            <!-- Price Prefix -->
             <div style="margin-bottom: 14px;">
                 <label style="display:block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">Price Prefix</label>
                 <input type="text" id="cfgPricePrefix" class="qe-input" value="Rs." style="width: 120px;">
             </div>
 
-            <!-- Sizing Controls (Millimeters) -->
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 14px;">
                 <div style="font-weight: 800; font-size: 0.85rem; color: #0f172a; margin-bottom: 10px;">
                     Millimeter Calibration (Default 3-Up: 30mm x 15mm on 99mm / 3.90in Web)
@@ -2010,7 +2244,6 @@ document.addEventListener('keydown', function(e) {
                 </div>
             </div>
 
-            <!-- Direct print option -->
             <div>
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: #0f172a; font-weight: 600; cursor: pointer;">
                     <input type="checkbox" id="cfgDirectPrint"> Direct 1-Click Print (Bypass Preview Modal)
@@ -2023,14 +2256,13 @@ document.addEventListener('keydown', function(e) {
                 Reset Factory Defaults
             </button>
             <div style="display: flex; gap: 8px;">
-                <button type="button" class="btn btn-secondary" onclick="closeQeModal('modalLabelConfig')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
+                <button type="button" onclick="closeQeModal('modalLabelConfig')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
                     Cancel
                 </button>
-                <button type="button" class="btn btn-primary" onclick="saveLabelConfigFromModal()" style="padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
+                <button type="button" onclick="saveLabelConfigFromModal()" style="padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
                     Save Settings
                 </button>
             </div>
         </div>
     </div>
 </div>
-
