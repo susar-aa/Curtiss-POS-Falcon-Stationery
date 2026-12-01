@@ -681,22 +681,48 @@ class DashboardAnalytics
             $fillMax = null;
         }
 
-        $sql = "
+        // Separate sales and line-item COGS queries to prevent Cartesian row multiplication on multi-item invoices
+        $salesRows = Database::fetchAll("
             SELECT 
                 $groupBySql AS bucket_key,
                 $labelSql AS label,
-                COUNT(DISTINCT s.id) AS invoices,
-                COALESCE(SUM(s.total_amount), 0.00) AS sales,
-                COALESCE(SUM(si.quantity * si.unit_cost), 0.00) AS cogs,
-                COALESCE(SUM(s.total_amount) - SUM(si.quantity * si.unit_cost), 0.00) AS gross_profit
+                COUNT(s.id) AS invoices,
+                COALESCE(SUM(s.total_amount), 0.00) AS sales
             FROM sales s
-            LEFT JOIN sale_items si ON s.id = si.sale_id
             WHERE s.status = 'completed' AND s.created_at >= :d_from AND s.created_at <= :d_to $branchClause $userClause
             GROUP BY $groupBySql
             ORDER BY $orderSql
-        ";
+        ", $params);
 
-        $rows = Database::fetchAll($sql, $params);
+        $cogsRows = Database::fetchAll("
+            SELECT 
+                $groupBySql AS bucket_key,
+                COALESCE(SUM(si.quantity * si.unit_cost), 0.00) AS cogs
+            FROM sale_items si
+            INNER JOIN sales s ON si.sale_id = s.id
+            WHERE s.status = 'completed' AND s.created_at >= :d_from AND s.created_at <= :d_to $branchClause $userClause
+            GROUP BY $groupBySql
+        ", $params);
+
+        $cogsMap = [];
+        foreach ($cogsRows as $cr) {
+            $cogsMap[$cr['bucket_key']] = (float)$cr['cogs'];
+        }
+
+        $rows = [];
+        foreach ($salesRows as $sr) {
+            $bKey = $sr['bucket_key'];
+            $sales = (float)$sr['sales'];
+            $cogs = $cogsMap[$bKey] ?? 0.00;
+            $rows[] = [
+                'bucket_key'   => $bKey,
+                'label'        => $sr['label'],
+                'invoices'     => (int)$sr['invoices'],
+                'sales'        => $sales,
+                'cogs'         => $cogs,
+                'gross_profit' => round($sales - $cogs, 2)
+            ];
+        }
 
         // Fetch bucket expenses from expenses AND petty_cash_vouchers
         $expParams = [
