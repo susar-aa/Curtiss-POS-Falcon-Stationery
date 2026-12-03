@@ -135,6 +135,338 @@ function requireQuickProductsCsrf(): void
     }
 }
 
+// ─── Export Handler (CSV / Excel .xls / Print View) ──────────────────────────
+if (($_REQUEST['action'] ?? '') === 'export') {
+    require_once __DIR__ . '/core/MaskingHelper.php';
+
+    $scope         = $_GET['scope'] ?? 'not_picked';
+    if (!in_array($scope, ['not_picked', 'picked', 'all'], true)) {
+        $scope = 'not_picked';
+    }
+
+    $query         = trim($_GET['q'] ?? '');
+    $stockFilter   = $_GET['stock_filter'] ?? 'all';
+    if (!in_array($stockFilter, ['all', 'in_stock', 'out_of_stock'], true)) {
+        $stockFilter = 'all';
+    }
+
+    $format        = $_GET['format'] ?? 'csv';
+    if (!in_array($format, ['csv', 'xls', 'print'], true)) {
+        $format = 'csv';
+    }
+
+    $preserveZeros = (($_GET['preserve_zeros'] ?? '1') === '1');
+
+    $allowedColumns = [
+        'id'            => '# ID',
+        'name'          => 'Product Name',
+        'sku'           => 'SKU',
+        'barcode'       => 'Barcode',
+        'cost'          => 'Cost (LKR)',
+        'selling_price' => 'Selling Price (LKR)',
+        'stock'         => 'Stock (Live)',
+        'pick_status'   => 'Pick Status',
+        'picked_at'     => 'Picked At',
+    ];
+
+    $requestedCols = $_GET['cols'] ?? array_keys($allowedColumns);
+    if (is_string($requestedCols)) {
+        $requestedCols = array_filter(array_map('trim', explode(',', $requestedCols)));
+    }
+    $selectedCols = [];
+    if (is_array($requestedCols)) {
+        foreach ($requestedCols as $colKey) {
+            if (isset($allowedColumns[$colKey]) && !in_array($colKey, $selectedCols, true)) {
+                $selectedCols[] = $colKey;
+            }
+        }
+    }
+    if (empty($selectedCols)) {
+        $selectedCols = ['id', 'name', 'sku', 'barcode', 'cost', 'selling_price', 'stock', 'pick_status'];
+    }
+
+    $whereParts = ["p.deleted_at IS NULL"];
+    $params     = [':bid' => $branchId];
+
+    if ($scope === 'picked') {
+        $whereParts[] = "p.is_picked = 1";
+    } elseif ($scope === 'not_picked') {
+        $whereParts[] = "COALESCE(p.is_picked, 0) = 0";
+    }
+
+    if ($query !== '') {
+        $whereParts[]  = "(p.name LIKE :q1 OR p.barcode LIKE :q2 OR p.sku LIKE :q3)";
+        $like          = '%' . $query . '%';
+        $params[':q1'] = $like;
+        $params[':q2'] = $like;
+        $params[':q3'] = $like;
+    }
+
+    if ($stockFilter === 'in_stock') {
+        $whereParts[] = "COALESCE(bi.quantity, 0.00) > 0";
+    } elseif ($stockFilter === 'out_of_stock') {
+        $whereParts[] = "COALESCE(bi.quantity, 0.00) <= 0";
+    }
+
+    $whereSql = implode(' AND ', $whereParts);
+    $orderSql = ($scope === 'picked')
+        ? "ORDER BY p.picked_at DESC, p.id DESC"
+        : (($scope === 'all') ? "ORDER BY COALESCE(p.is_picked, 0) ASC, p.id DESC" : "ORDER BY p.id DESC");
+
+    $rows = Database::fetchAll("
+        SELECT
+            p.id,
+            p.name,
+            p.sku,
+            p.barcode,
+            p.cost,
+            p.selling_price,
+            COALESCE(p.is_picked, 0) AS is_picked,
+            p.picked_at,
+            COALESCE(bi.quantity, 0.00) AS stock
+        FROM products p
+        LEFT JOIN branch_inventory bi ON p.id = bi.product_id AND bi.branch_id = :bid
+        WHERE {$whereSql}
+        {$orderSql}
+    ", $params);
+
+    Audit::log('PRODUCT_QUICK_EXPORT', 'products', 'export', null, [
+        'scope'        => $scope,
+        'stock_filter' => $stockFilter,
+        'query'        => $query,
+        'format'       => $format,
+        'row_count'    => count($rows),
+    ]);
+
+    $scopeLabel = ($scope === 'picked') ? 'Picked' : (($scope === 'all') ? 'All Products' : 'Not Picked');
+    $fileSlug   = 'falcon_quick_products_' . $scope . '_' . date('Y-m-d_H-i-s');
+    $isMasked   = MaskingHelper::isSpecialUser();
+
+    if ($format === 'csv') {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename=' . $fileSlug . '.csv');
+        echo "\xEF\xBB\xBF";
+
+        $out = fopen('php://output', 'w');
+        $headers = array_map(fn($k) => $allowedColumns[$k], $selectedCols);
+        fputcsv($out, $headers);
+
+        foreach ($rows as $r) {
+            $costVal  = $isMasked ? MaskingHelper::maskValue((float)$r['cost']) : number_format((float)$r['cost'], 2, '.', '');
+            $stockVal = $isMasked ? MaskingHelper::maskQuantity((float)$r['stock']) : number_format((float)$r['stock'], 2, '.', '');
+            $skuVal   = (string)($r['sku'] ?: $r['barcode']);
+            $bcVal    = (string)$r['barcode'];
+
+            $line = [];
+            foreach ($selectedCols as $col) {
+                switch ($col) {
+                    case 'id':
+                        $line[] = (int)$r['id'];
+                        break;
+                    case 'name':
+                        $line[] = $r['name'];
+                        break;
+                    case 'sku':
+                        $line[] = $preserveZeros ? '="' . str_replace('"', '""', $skuVal) . '"' : $skuVal;
+                        break;
+                    case 'barcode':
+                        $line[] = $preserveZeros ? '="' . str_replace('"', '""', $bcVal) . '"' : $bcVal;
+                        break;
+                    case 'cost':
+                        $line[] = $costVal;
+                        break;
+                    case 'selling_price':
+                        $line[] = number_format((float)$r['selling_price'], 2, '.', '');
+                        break;
+                    case 'stock':
+                        $line[] = $stockVal;
+                        break;
+                    case 'pick_status':
+                        $line[] = ((int)$r['is_picked'] === 1) ? 'Picked' : 'Not Picked';
+                        break;
+                    case 'picked_at':
+                        $line[] = $r['picked_at'] ?? '';
+                        break;
+                }
+            }
+            fputcsv($out, $line);
+        }
+
+        fclose($out);
+        exit();
+    }
+
+    if ($format === 'xls') {
+        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+        header('Content-Disposition: attachment; filename=' . $fileSlug . '.xls');
+        echo "\xEF\xBB\xBF";
+        echo '<!DOCTYPE html><html><head><meta charset="utf-8"><style>';
+        echo 'table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 11pt; }';
+        echo 'th { background: #0f172a; color: #ffffff; font-weight: bold; border: 1px solid #cbd5e1; padding: 6px 10px; }';
+        echo 'td { border: 1px solid #cbd5e1; padding: 5px 10px; }';
+        echo '.num { text-align: right; mso-number-format:"0.00"; }';
+        echo '.txt { mso-number-format:"\@"; }';
+        echo '</style></head><body>';
+        echo '<table><thead><tr>';
+        foreach ($selectedCols as $col) {
+            echo '<th>' . htmlspecialchars($allowedColumns[$col], ENT_QUOTES, 'UTF-8') . '</th>';
+        }
+        echo '</tr></thead><tbody>';
+
+        $totalStock = 0.0;
+        $totalValue = 0.0;
+        foreach ($rows as $r) {
+            $rawCost  = (float)$r['cost'];
+            $rawStock = (float)$r['stock'];
+            $totalStock += $rawStock;
+            $totalValue += ($rawCost * $rawStock);
+
+            echo '<tr>';
+            foreach ($selectedCols as $col) {
+                switch ($col) {
+                    case 'id':
+                        echo '<td>' . (int)$r['id'] . '</td>';
+                        break;
+                    case 'name':
+                        echo '<td>' . htmlspecialchars((string)$r['name'], ENT_QUOTES, 'UTF-8') . '</td>';
+                        break;
+                    case 'sku':
+                        $skuVal = (string)($r['sku'] ?: $r['barcode']);
+                        echo '<td class="txt">' . htmlspecialchars($skuVal, ENT_QUOTES, 'UTF-8') . '</td>';
+                        break;
+                    case 'barcode':
+                        echo '<td class="txt">' . htmlspecialchars((string)$r['barcode'], ENT_QUOTES, 'UTF-8') . '</td>';
+                        break;
+                    case 'cost':
+                        $c = $isMasked ? MaskingHelper::maskValue($rawCost) : number_format($rawCost, 2, '.', '');
+                        echo '<td class="num">' . htmlspecialchars((string)$c, ENT_QUOTES, 'UTF-8') . '</td>';
+                        break;
+                    case 'selling_price':
+                        echo '<td class="num">' . number_format((float)$r['selling_price'], 2, '.', '') . '</td>';
+                        break;
+                    case 'stock':
+                        $s = $isMasked ? MaskingHelper::maskQuantity($rawStock) : number_format($rawStock, 2, '.', '');
+                        echo '<td class="num">' . htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8') . '</td>';
+                        break;
+                    case 'pick_status':
+                        echo '<td>' . (((int)$r['is_picked'] === 1) ? 'Picked' : 'Not Picked') . '</td>';
+                        break;
+                    case 'picked_at':
+                        echo '<td>' . htmlspecialchars((string)($r['picked_at'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>';
+                        break;
+                }
+            }
+            echo '</tr>';
+        }
+        echo '</tbody></table></body></html>';
+        exit();
+    }
+
+    // Print / PDF View
+    header('Content-Type: text/html; charset=utf-8');
+    $totalStock = 0.0;
+    $totalCostVal = 0.0;
+    foreach ($rows as $r) {
+        $totalStock += (float)$r['stock'];
+        $totalCostVal += ((float)$r['cost'] * (float)$r['stock']);
+    }
+    ?>
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Quick Product Export - <?= htmlspecialchars($scopeLabel, ENT_QUOTES, 'UTF-8') ?></title>
+        <style>
+            body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 20px; font-size: 12px; }
+            .top-bar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 10px; }
+            h2 { margin: 0 0 4px 0; font-size: 18px; }
+            .meta { color: #475569; font-size: 11px; }
+            .actions { display: flex; gap: 8px; }
+            .btn { padding: 7px 14px; border-radius: 6px; border: 1px solid #cbd5e1; background: #0f172a; color: #fff; font-weight: 700; cursor: pointer; font-size: 12px; }
+            .btn-sec { background: #fff; color: #0f172a; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+            th { background: #f1f5f9; color: #334155; text-align: left; padding: 7px 8px; border: 1px solid #cbd5e1; font-size: 11px; text-transform: uppercase; }
+            td { padding: 6px 8px; border: 1px solid #e2e8f0; }
+            tbody tr:nth-child(even) { background: #f8fafc; }
+            .num { text-align: right; font-variant-numeric: tabular-nums; }
+            .mono { font-family: monospace; }
+            @media print { .actions { display: none !important; } body { margin: 8mm; } }
+        </style>
+    </head>
+    <body>
+        <div class="top-bar">
+            <div>
+                <h2>Falcon Stationery — Quick Product Export (<?= htmlspecialchars($scopeLabel, ENT_QUOTES, 'UTF-8') ?>)</h2>
+                <div class="meta">
+                    Generated: <?= date('Y-m-d H:i:s') ?> &bull;
+                    Items: <strong><?= count($rows) ?></strong>
+                    <?php if ($query !== ''): ?> &bull; Search: "<?= htmlspecialchars($query, ENT_QUOTES, 'UTF-8') ?>"<?php endif; ?>
+                    <?php if (!$isMasked): ?> &bull; Total Stock: <strong><?= number_format($totalStock, 2) ?></strong> &bull; Stock Value (Cost): <strong>LKR <?= number_format($totalCostVal, 2) ?></strong><?php endif; ?>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn" onclick="window.print()">Print / Save PDF</button>
+                <button class="btn btn-sec" onclick="window.close()">Close</button>
+            </div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <?php foreach ($selectedCols as $col): ?>
+                        <th class="<?= in_array($col, ['cost', 'selling_price', 'stock'], true) ? 'num' : '' ?>">
+                            <?= htmlspecialchars($allowedColumns[$col], ENT_QUOTES, 'UTF-8') ?>
+                        </th>
+                    <?php endforeach; ?>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($rows)): ?>
+                    <tr><td colspan="<?= count($selectedCols) ?>" style="text-align:center; padding:24px; color:#64748b;">No products match the selected export criteria.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($rows as $r): ?>
+                        <tr>
+                            <?php foreach ($selectedCols as $col): ?>
+                                <?php
+                                $cls = '';
+                                $val = '';
+                                switch ($col) {
+                                    case 'id': $val = '#' . (int)$r['id']; break;
+                                    case 'name': $val = $r['name']; break;
+                                    case 'sku': $cls = 'mono'; $val = (string)($r['sku'] ?: $r['barcode']); break;
+                                    case 'barcode': $cls = 'mono'; $val = (string)$r['barcode']; break;
+                                    case 'cost':
+                                        $cls = 'num';
+                                        $val = $isMasked ? MaskingHelper::maskValue((float)$r['cost']) : number_format((float)$r['cost'], 2);
+                                        break;
+                                    case 'selling_price':
+                                        $cls = 'num';
+                                        $val = number_format((float)$r['selling_price'], 2);
+                                        break;
+                                    case 'stock':
+                                        $cls = 'num';
+                                        $val = $isMasked ? MaskingHelper::maskQuantity((float)$r['stock']) : number_format((float)$r['stock'], 2);
+                                        break;
+                                    case 'pick_status':
+                                        $val = ((int)$r['is_picked'] === 1) ? 'Picked' : 'Not Picked';
+                                        break;
+                                    case 'picked_at':
+                                        $val = (string)($r['picked_at'] ?? '');
+                                        break;
+                                }
+                                ?>
+                                <td class="<?= $cls ?>"><?= htmlspecialchars((string)$val, ENT_QUOTES, 'UTF-8') ?></td>
+                            <?php endforeach; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </body>
+    </html>
+    <?php
+    exit();
+}
+
 // ─── AJAX Request Handling ───────────────────────────────────────────────────
 if (isset($_REQUEST['action'])) {
     header('Content-Type: application/json; charset=utf-8');

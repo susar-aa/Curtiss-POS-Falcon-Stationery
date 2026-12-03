@@ -757,6 +757,11 @@ html, body, .app-container, .app-main {
     <a href="product_import.php" class="qe-header-pill">
         Import CSV
     </a>
+
+    <button type="button" onclick="openExportModal()" class="qe-header-pill" title="Export products list with custom filters, columns & format">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export
+    </button>
 </div>
 
 <div class="qe-viewport">
@@ -1193,12 +1198,50 @@ function resetAllPicked() {
         return;
     }
 
-    if (!confirm(`Untick all ${pickedCount} Picked product(s) and move them back to Not Picked?`)) {
+    document.getElementById('untickModalCount').textContent = pickedCount;
+    const input = document.getElementById('untickConfirmInput');
+    const confirmBtn = document.getElementById('btnConfirmUntickAll');
+    const errorEl = document.getElementById('untickConfirmError');
+
+    input.value = '';
+    errorEl.style.display = 'none';
+    confirmBtn.disabled = true;
+    confirmBtn.style.opacity = '0.5';
+    confirmBtn.style.cursor = 'not-allowed';
+    confirmBtn.textContent = 'Confirm Untick All';
+
+    document.getElementById('modalConfirmUntickAll').classList.add('active');
+    setTimeout(() => input.focus(), 100);
+}
+
+function validateUntickConfirmInput() {
+    const input = document.getElementById('untickConfirmInput');
+    const confirmBtn = document.getElementById('btnConfirmUntickAll');
+    const errorEl = document.getElementById('untickConfirmError');
+    const isValid = input.value.trim().toUpperCase() === 'RESET';
+
+    confirmBtn.disabled = !isValid;
+    confirmBtn.style.opacity = isValid ? '1' : '0.5';
+    confirmBtn.style.cursor = isValid ? 'pointer' : 'not-allowed';
+    if (isValid) {
+        errorEl.style.display = 'none';
+    }
+}
+
+function confirmResetAllPicked() {
+    const input = document.getElementById('untickConfirmInput');
+    const errorEl = document.getElementById('untickConfirmError');
+    if (input.value.trim().toUpperCase() !== 'RESET') {
+        errorEl.style.display = 'block';
+        input.focus();
         return;
     }
 
-    const btn = document.getElementById('btnResetAllPicked');
-    btn.disabled = true;
+    const confirmBtn = document.getElementById('btnConfirmUntickAll');
+    const headerBtn = document.getElementById('btnResetAllPicked');
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Resetting...';
+    headerBtn.disabled = true;
 
     const formData = new FormData();
     formData.append('csrf_token', CSRF_TOKEN);
@@ -1210,8 +1253,12 @@ function resetAllPicked() {
     })
     .then(r => r.json())
     .then(res => {
-        btn.disabled = false;
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm Untick All';
+        headerBtn.disabled = false;
+
         if (res.success) {
+            closeQeModal('modalConfirmUntickAll');
             updateTabCounters(res.not_picked_count, res.picked_count);
             showToast(res.message || 'All products reset to Not Picked!');
             fetchProductList(document.getElementById('qeSearchInput').value.trim(), 1);
@@ -1220,7 +1267,9 @@ function resetAllPicked() {
         }
     })
     .catch(err => {
-        btn.disabled = false;
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm Untick All';
+        headerBtn.disabled = false;
         showToast('Network error while resetting picked status.', true);
         console.error(err);
     });
@@ -2067,11 +2116,79 @@ function closeQeModal(modalId) {
     if (modal) modal.classList.remove('active');
 }
 
+function openExportModal() {
+    const scopeSelect = document.getElementById('expScope');
+    scopeSelect.value = (activeTab === 'picked') ? 'picked' : 'not_picked';
+
+    const currentSearch = document.getElementById('qeSearchInput').value.trim();
+    const searchChk = document.getElementById('expApplySearch');
+    const searchPreview = document.getElementById('expSearchPreview');
+
+    if (currentSearch.length > 0) {
+        searchChk.disabled = false;
+        searchChk.checked = true;
+        searchPreview.textContent = `("${currentSearch}")`;
+    } else {
+        searchChk.checked = false;
+        searchChk.disabled = true;
+        searchPreview.textContent = '(no search active)';
+    }
+
+    document.getElementById('modalExportQuickProducts').classList.add('active');
+}
+
+function toggleAllExportColumns(checked) {
+    document.querySelectorAll('.exp-col-chk').forEach(chk => {
+        chk.checked = checked;
+    });
+}
+
+function executeQuickExport() {
+    const scope = document.getElementById('expScope').value;
+    const stockFilter = document.getElementById('expStockFilter').value;
+    const format = document.getElementById('expFormat').value;
+    const preserveZeros = document.getElementById('expPreserveZeros').checked ? '1' : '0';
+    const applySearch = document.getElementById('expApplySearch').checked;
+    const query = applySearch ? document.getElementById('qeSearchInput').value.trim() : '';
+
+    const selectedCols = [];
+    document.querySelectorAll('.exp-col-chk:checked').forEach(chk => {
+        selectedCols.push(chk.value);
+    });
+
+    if (selectedCols.length === 0) {
+        showToast('Please select at least one column to export.', true);
+        return;
+    }
+
+    const params = new URLSearchParams({
+        action: 'export',
+        scope: scope,
+        stock_filter: stockFilter,
+        format: format,
+        preserve_zeros: preserveZeros,
+        q: query,
+        cols: selectedCols.join(',')
+    });
+
+    const url = 'quick_products.php?' + params.toString();
+    closeQeModal('modalExportQuickProducts');
+
+    if (format === 'print') {
+        window.open(url, '_blank');
+    } else {
+        window.location.href = url;
+        showToast(`Exporting ${format.toUpperCase()}...`);
+    }
+}
+
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeQeModal('modalAddProduct');
         closeQeModal('modalLabelPreview');
         closeQeModal('modalLabelConfig');
+        closeQeModal('modalConfirmUntickAll');
+        closeQeModal('modalExportQuickProducts');
     }
 });
 </script>
@@ -2269,6 +2386,140 @@ document.addEventListener('keydown', function(e) {
                 </button>
                 <button type="button" onclick="saveLabelConfigFromModal()" style="padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
                     Save Settings
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: CONFIRM UNTICK ALL -->
+<div class="qe-modal-overlay" id="modalConfirmUntickAll">
+    <div class="qe-modal-box" style="width: 460px;">
+        <div class="qe-modal-header">
+            <div>
+                <div style="font-weight: 800; font-size: 1.08rem; color: #b91c1c;">Untick All Picked Products</div>
+                <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">Start a fresh picking session</div>
+            </div>
+            <button type="button" onclick="closeQeModal('modalConfirmUntickAll')" style="background:none; border:none; font-size:1.5rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
+        </div>
+
+        <div class="qe-modal-body" style="background: #ffffff;">
+            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 12px 14px; color: #991b1b; font-size: 0.85rem; line-height: 1.45; margin-bottom: 14px;">
+                This will reset <strong id="untickModalCount">0</strong> <strong>Picked</strong> product(s) back to <strong>Not Picked</strong>. Product prices, barcodes, and stock quantities will not be changed.
+            </div>
+
+            <form onsubmit="event.preventDefault(); confirmResetAllPicked();">
+                <label for="untickConfirmInput" style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 6px;">
+                    Type <code style="background: #f1f5f9; padding: 2px 6px; border-radius: 4px; color: #b91c1c; font-weight: 800;">RESET</code> to confirm:
+                </label>
+                <input type="text" id="untickConfirmInput" class="qe-input" placeholder="Type RESET" autocomplete="off"
+                       oninput="validateUntickConfirmInput()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); confirmResetAllPicked(); }">
+                <div id="untickConfirmError" style="display: none; color: #dc2626; font-size: 0.78rem; font-weight: 600; margin-top: 6px;">
+                    Please type RESET to confirm unticking all products.
+                </div>
+            </form>
+        </div>
+
+        <div class="qe-modal-footer">
+            <span style="font-size: 0.76rem; color: #94a3b8;">Action is logged in audit trail</span>
+            <div style="display: flex; gap: 8px;">
+                <button type="button" onclick="closeQeModal('modalConfirmUntickAll')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
+                    Cancel
+                </button>
+                <button type="button" id="btnConfirmUntickAll" onclick="confirmResetAllPicked()" disabled style="padding: 0.5rem 1.2rem; border-radius: 8px; font-weight: 800; background: #dc2626; color: #ffffff; border: none; opacity: 0.5; cursor: not-allowed;">
+                    Confirm Untick All
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: EXPORT QUICK PRODUCTS WITH OPTIONS -->
+<div class="qe-modal-overlay" id="modalExportQuickProducts">
+    <div class="qe-modal-box" style="width: 580px;">
+        <div class="qe-modal-header">
+            <div>
+                <div style="font-weight: 800; font-size: 1.1rem; color: #0f172a;">Export Quick Product List</div>
+                <div style="font-size: 0.79rem; color: #64748b; margin-top: 2px;">Choose scope, filters, columns, and output format</div>
+            </div>
+            <button type="button" onclick="closeQeModal('modalExportQuickProducts')" style="background:none; border:none; font-size:1.5rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
+        </div>
+
+        <div class="qe-modal-body" style="background: #ffffff;">
+            <!-- Scope & Stock Filter -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+                <div>
+                    <label for="expScope" style="display: block; font-size: 0.81rem; font-weight: 700; color: #334155; margin-bottom: 5px;">Pick Status Scope</label>
+                    <select id="expScope" class="qe-input">
+                        <option value="not_picked">Not Picked Only</option>
+                        <option value="picked">Picked Only</option>
+                        <option value="all">All Products (Picked &amp; Not Picked)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="expStockFilter" style="display: block; font-size: 0.81rem; font-weight: 700; color: #334155; margin-bottom: 5px;">Stock Filter</label>
+                    <select id="expStockFilter" class="qe-input">
+                        <option value="all">All Stock Levels</option>
+                        <option value="in_stock">In Stock Only (&gt; 0)</option>
+                        <option value="out_of_stock">Out of Stock Only (&le; 0)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Format & Search Option -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+                <div>
+                    <label for="expFormat" style="display: block; font-size: 0.81rem; font-weight: 700; color: #334155; margin-bottom: 5px;">Export Format</label>
+                    <select id="expFormat" class="qe-input">
+                        <option value="csv">CSV Spreadsheet (.csv)</option>
+                        <option value="xls">Excel Workbook (.xls)</option>
+                        <option value="print">Print / Save PDF View</option>
+                    </select>
+                </div>
+                <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding-bottom: 4px;">
+                    <label style="display: flex; align-items: center; gap: 7px; font-size: 0.81rem; color: #334155; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" id="expApplySearch">
+                        <span>Apply search filter <span id="expSearchPreview" style="color: #64748b; font-weight: 500;"></span></span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 7px; font-size: 0.81rem; color: #334155; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" id="expPreserveZeros" checked>
+                        <span>Preserve leading zeros (Excel CSV)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Columns Selection -->
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <span style="font-size: 0.82rem; font-weight: 700; color: #0f172a;">Columns to Include</span>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" onclick="toggleAllExportColumns(true)" style="background:none; border:none; font-size:0.76rem; font-weight:700; color:#2563eb; cursor:pointer; padding:0;">Select All</button>
+                        <button type="button" onclick="toggleAllExportColumns(false)" style="background:none; border:none; font-size:0.76rem; font-weight:700; color:#64748b; cursor:pointer; padding:0;">Clear All</button>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.81rem; color: #334155;">
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="id" checked> # ID</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="name" checked> Product Name</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="sku" checked> SKU</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="barcode" checked> Barcode</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="cost" checked> Cost (LKR)</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="selling_price" checked> Selling Price</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="stock" checked> Stock (Live)</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="pick_status" checked> Pick Status</label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" class="exp-col-chk" value="picked_at" checked> Picked At</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="qe-modal-footer">
+            <span style="font-size: 0.76rem; color: #94a3b8;">Exports all matching rows (ignores page limit)</span>
+            <div style="display: flex; gap: 8px;">
+                <button type="button" onclick="closeQeModal('modalExportQuickProducts')" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer;">
+                    Cancel
+                </button>
+                <button type="button" onclick="executeQuickExport()" style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 800; background: #0f172a; color: #ffffff; border: none; cursor: pointer;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Export Now
                 </button>
             </div>
         </div>
